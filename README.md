@@ -4,18 +4,19 @@ Herafi DZ is an Android prototype for discovering craftsmen and service workers 
 
 ## Current scope
 
-The current version is a **local-first prototype**. Craftsmen, reviews, bookmarks, and users are stored in a Room database on the device. The initial directory is seeded from `SeedData.kt`. There is currently no shared backend, central account service, server-side moderation, booking workflow, payment, or cross-device synchronization.
+The current version is a **local-first Android application with Supabase synchronization**. Room remains the local source for responsive offline behavior, while Supabase provides authentication, shared craftsmen, reviews, service requests, storage, and synchronization. Firebase is not used.
 
-The most important consequence is that a worker added on one device is not automatically visible on another device. The app should therefore be presented as a prototype or offline directory until a backend is introduced.
+The application supports two roles in one APK: customer and craftsman. Authentication is being standardized on Algerian phone numbers with Supabase SMS OTP. The initial release does not display prices, and the Web Admin panel and background push notifications remain deferred.
 
 ## Architecture
 
 - `MainActivity` creates the Compose content and hosts `HomeScreen`.
-- `MainViewModel` owns UI state, filters, authentication flow, bookmarks, worker registration, and ratings.
-- `CraftsmanRepository` and `UserRepository` isolate data operations.
-- Room stores craftsmen, reviews, bookmarks, and local users.
-- `SeedData.kt` supplies demo data for the initial experience.
-- Compose components render search, cards, detail sheets, authentication, ratings, and worker registration.
+- `MainViewModel` owns UI state, filters, OTP authentication flow, bookmarks, worker registration, ratings, and service-request navigation.
+- `CraftsmanRepository`, `ServiceRequestRepository`, and `UserRepository` isolate local and remote data operations.
+- Room stores the local cache, offline queue, craftsmen, reviews, bookmarks, service requests, and user profile shadow records.
+- `SupabaseApi` and `SupabaseAuthApi` communicate with the public Supabase REST/Auth APIs using the publishable anonymous key and the authenticated user token only.
+- Compose components render search, cards, detail sheets, phone OTP authentication, ratings, service requests, and craftsman registration.
+- `ROADMAP_AR.md` contains the detailed remaining phases and the current Supabase security review.
 
 ## Development requirements
 
@@ -30,17 +31,13 @@ Recommended local commands after the Gradle Wrapper is generated:
 
 ## Security status
 
-This prototype uses local authentication only. A production release must use a real authentication provider or a reviewed local authentication design, must never store plaintext passwords, must verify phone/email ownership, and must not mark newly submitted workers as verified without a review process. Personal phone and WhatsApp data should only be published with consent and should be covered by a privacy policy and deletion process.
+Firebase has been removed from the Android build. Supabase Auth is the intended authentication provider, with phone ownership verified through SMS OTP. Session tokens are kept in encrypted Android preferences, and the client never contains a `service_role` key. The Supabase project has RLS protections and a `service_request_candidates` model for multi-craftsman dispatch.
+
+Before a production release, enable a real SMS provider, leaked-password protection where applicable, review the `public.is_admin()` security-definer function and its RLS dependencies, and keep personal phone/WhatsApp data covered by consent, privacy, and deletion processes. Never commit `.env`, `local.properties`, keystores, or service-role credentials.
 
 ## Product roadmap
 
-The recommended production sequence is:
-
-1. Stabilize the Android build, add the Gradle Wrapper, CI, unit tests, Room migrations, and structured validation.
-2. Replace local-only authentication with a backend authentication service and secure session handling.
-3. Introduce a central API and database for worker profiles, reviews, moderation, and synchronization.
-4. Add real location search, worker verification, service requests, notifications, and reporting.
-5. Add booking, quotations, payments, analytics, and an administration dashboard only after the trust and security foundations are in place.
+The detailed remaining plan is maintained in [`ROADMAP_AR.md`](ROADMAP_AR.md). The immediate sequence is to validate real SMS OTP delivery, test offline-first synchronization and duplicate prevention, harden search and multilingual UI behavior, verify rating integrity, add automated tests and a release build, then treat background push notifications and the Web Admin panel as deferred phases.
 
 ## Contribution rules
 

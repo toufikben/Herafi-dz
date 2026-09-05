@@ -11,6 +11,7 @@ import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import java.io.File
 import android.util.Base64
 import java.text.SimpleDateFormat
@@ -52,9 +53,8 @@ class ServiceRequestRepository(
         if (ownedIds.isEmpty()) return emptyList()
         var merged = emptyList<ServiceRequestEntity>()
         ownedIds.forEach { cid ->
-            var items: List<ServiceRequestEntity>? = null
-            dao.getForCraftsman(cid).collect { items = it }
-            merged = mergeRequests(merged, items ?: emptyList())
+            val items = dao.getForCraftsman(cid).first()
+            merged = mergeRequests(merged, items)
         }
         return merged.sortedByDescending { it.createdAt }
     }

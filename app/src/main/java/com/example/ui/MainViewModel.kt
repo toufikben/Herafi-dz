@@ -532,6 +532,65 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         pendingAuthAction = null
     }
 
+    fun requestPhoneOtp(phone: String, onSent: () -> Unit, onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            val error = userRepository.requestPhoneOtp(phone)
+            if (error == null) onSent() else onResult(error)
+        }
+    }
+
+    fun verifyPhoneOtp(
+        phone: String,
+        token: String,
+        fullName: String,
+        userType: String,
+        wilayaCode: Int,
+        categoryKey: String,
+        whatsapp: String,
+        commune: String,
+        dailyRateDzd: Int,
+        yearsExperience: Int,
+        description: String,
+        skillsCsv: String,
+        onResult: (String?) -> Unit
+    ) {
+        viewModelScope.launch {
+            when (val res = userRepository.verifyPhoneOtp(phone, token, fullName, userType, wilayaCode)) {
+                is com.example.data.AuthResult.Success -> {
+                    currentUser.value = res.user
+                    if (userType.equals("CRAFTSMAN", ignoreCase = true)) {
+                        repository.registerNewCraftsman(
+                            ownerId = res.user.id,
+                            name = fullName,
+                            categoryKey = categoryKey,
+                            phone = phone,
+                            whatsapp = whatsapp,
+                            wilayaCode = wilayaCode,
+                            commune = commune,
+                            dailyRateDzd = dailyRateDzd,
+                            yearsExperience = yearsExperience,
+                            description = description,
+                            skillsCsv = skillsCsv
+                        )
+                        syncOwnedCraftsmanAfterLogin(res.user.id)
+                    }
+                    showAuthDialog.value = false
+                    userNotification.value = Localization.Ui.text("login_success", language, "name" to res.user.fullName)
+                    if (pendingAuthAction == "RATE") showRatingDialog.value = true
+                    else if (pendingAuthAction == "REQUEST_SERVICE") showServiceRequestDialog.value = true
+                    else if (pendingAuthAction == "REQUESTS") {
+                        showServiceRequestsDialog.value = true
+                        refreshServiceRequests()
+                    }
+                    pendingAuthAction = null
+                    onResult(null)
+                }
+                is com.example.data.AuthResult.EmailConfirmationRequired -> onResult("error_email_confirmation_required")
+                is com.example.data.AuthResult.Error -> onResult(res.messageKey)
+            }
+        }
+    }
+
     fun loginUser(email: String, password: String, onResult: (String?) -> Unit) {
         viewModelScope.launch {
             when (val res = userRepository.loginUser(email, password)) {

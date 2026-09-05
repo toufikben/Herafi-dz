@@ -94,8 +94,22 @@ fun AuthDialog(
     onDismiss: () -> Unit,
     onLogout: () -> Unit = {},
     onOpenServiceRequests: () -> Unit = {},
-    onLogin: (email: String, password: String, onError: (String?) -> Unit) -> Unit,
-    onRegister: (fullName: String, email: String, password: String, phone: String, wilayaCode: Int, onError: (String?) -> Unit) -> Unit,
+    onRequestOtp: (phone: String, onSent: () -> Unit, onError: (String?) -> Unit) -> Unit,
+    onVerifyOtp: (
+        phone: String,
+        token: String,
+        fullName: String,
+        userType: String,
+        wilayaCode: Int,
+        categoryKey: String,
+        whatsapp: String,
+        commune: String,
+        dailyRateDzd: Int,
+        yearsExperience: Int,
+        description: String,
+        skillsCsv: String,
+        onError: (String?) -> Unit
+    ) -> Unit,
     onRegisterCraftsman: (
         fullName: String,
         email: String,
@@ -117,10 +131,9 @@ fun AuthDialog(
 
     // Client/Common state
     var fullName by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var passwordVisible by remember { mutableStateOf(false) }
     var phone by remember { mutableStateOf("") }
+    var otpToken by remember { mutableStateOf("") }
+    var otpRequested by remember { mutableStateOf(false) }
     var selectedWilayaCode by remember { mutableIntStateOf(16) } // Algiers default
 
     // Craftsman state
@@ -524,20 +537,19 @@ fun AuthDialog(
                             Spacer(modifier = Modifier.height(8.dp))
                         }
 
-                        // EMAIL FIELD
+                        // PHONE FIELD — Supabase Auth uses E.164 phone numbers.
                         OutlinedTextField(
-                            value = email,
+                            value = phone,
                             onValueChange = {
-                                email = it
+                                phone = it.filter { char -> char.isDigit() || char == '+' || char == ' ' || char == '-' }
                                 errorMessageKey = null
+                                if (otpRequested) otpRequested = false
                             },
-                            label = { Text(Localization.emailLabel(language)) },
-                            leadingIcon = {
-                                Icon(imageVector = Icons.Default.Email, contentDescription = null)
-                            },
+                            label = { Text(Localization.phoneLabel(language)) },
+                            leadingIcon = { Icon(imageVector = Icons.Default.Phone, contentDescription = null) },
                             keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Email,
-                                imeAction = ImeAction.Next
+                                keyboardType = KeyboardType.Phone,
+                                imeAction = if (otpRequested) ImeAction.Next else ImeAction.Done
                             ),
                             singleLine = true,
                             colors = OutlinedTextFieldDefaults.colors(
@@ -547,45 +559,37 @@ fun AuthDialog(
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("auth_email_input")
+                                .testTag("auth_phone_input")
                         )
 
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        // PASSWORD FIELD
-                        OutlinedTextField(
-                            value = password,
-                            onValueChange = {
-                                password = it
-                                errorMessageKey = null
-                            },
-                            label = { Text(Localization.passwordLabel(language)) },
-                            leadingIcon = {
-                                Icon(imageVector = Icons.Default.Lock, contentDescription = null)
-                            },
-                            trailingIcon = {
-                                IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                                    Icon(
-                                        imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                        contentDescription = null
-                                    )
-                                }
-                            },
-                            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Password,
-                                imeAction = if (isRegisterMode && selectedRole == "CRAFTSMAN") ImeAction.Next else ImeAction.Done
-                            ),
-                            singleLine = true,
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = NavyPrimary,
-                                focusedLabelColor = NavyPrimary
-                            ),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("auth_password_input")
-                        )
+                        if (otpRequested) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = otpToken,
+                                onValueChange = {
+                                    otpToken = it.filter(Char::isDigit).take(6)
+                                    errorMessageKey = null
+                                },
+                                label = { Text(if (language == AppLanguage.AR) "رمز التحقق" else if (language == AppLanguage.FR) "Code OTP" else "OTP code") },
+                                leadingIcon = { Icon(imageVector = Icons.Default.Lock, contentDescription = null) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                                singleLine = true,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = NavyPrimary,
+                                    focusedLabelColor = NavyPrimary
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("auth_otp_input")
+                            )
+                            Text(
+                                text = if (language == AppLanguage.AR) "أدخل الرمز المرسل إلى هاتفك" else if (language == AppLanguage.FR) "Saisissez le code envoyé à votre téléphone" else "Enter the code sent to your phone",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                        }
 
                         // CRAFTSMAN SPECIFIC EXTRA FIELDS
                         if (isRegisterMode && selectedRole == "CRAFTSMAN") {
@@ -802,36 +806,31 @@ fun AuthDialog(
                             if (isSubmitting) return@Button
                             errorMessageKey = null
                             isSubmitting = true
-                            if (isRegisterMode) {
-                                if (selectedRole == "CRAFTSMAN") {
-                                    onRegisterCraftsman(
-                                        fullName,
-                                        email,
-                                        password,
-                                        selectedCategoryKey,
-                                        if (phone.isBlank()) "0550000000" else phone,
-                                        if (whatsapp.isBlank()) phone else whatsapp,
-                                        selectedWilayaCode,
-                                        commune,
-                                        dailyRateDzd.toIntOrNull() ?: 3000,
-                                        yearsExperience.toIntOrNull() ?: 5,
-                                        description,
-                                        skillsCsv
-                                    ) { err ->
-                                        errorMessageKey = err
-                                        isSubmitting = false
-                                    }
-                                } else {
-                                    onRegister(fullName, email, password, phone, selectedWilayaCode) { err ->
-                                        errorMessageKey = err
-                                        isSubmitting = false
-                                    }
-                                }
-                            } else {
-                                onLogin(email, password) { err ->
-                                    errorMessageKey = err
+                            val onError: (String?) -> Unit = { err ->
+                                errorMessageKey = err
+                                isSubmitting = false
+                            }
+                            if (!otpRequested) {
+                                onRequestOtp(phone, {
+                                    otpRequested = true
                                     isSubmitting = false
-                                }
+                                }, onError)
+                            } else {
+                                onVerifyOtp(
+                                    phone,
+                                    otpToken,
+                                    if (isRegisterMode) fullName else "",
+                                    if (isRegisterMode) selectedRole else "CLIENT",
+                                    selectedWilayaCode,
+                                    selectedCategoryKey,
+                                    if (whatsapp.isBlank()) phone else whatsapp,
+                                    commune,
+                                    dailyRateDzd.toIntOrNull() ?: 3000,
+                                    yearsExperience.toIntOrNull() ?: 5,
+                                    description,
+                                    skillsCsv,
+                                    onError
+                                )
                             }
                         },
                         enabled = !isSubmitting,
@@ -845,6 +844,8 @@ fun AuthDialog(
                         Text(
                             text = if (isSubmitting) {
                                 if (language == AppLanguage.AR) Localization.Ui.text("sending_button", language) else "Envoi en cours..."
+                            } else if (!otpRequested) {
+                                if (language == AppLanguage.AR) "إرسال رمز التحقق" else if (language == AppLanguage.FR) "Envoyer le code OTP" else "Send OTP code"
                             } else if (isRegisterMode) {
                                 if (selectedRole == "CRAFTSMAN") (if (language == AppLanguage.AR) Localization.Ui.text("register_as_craftsman_button", language) else "S'inscrire comme Artisan 🛠️")
                                 else Localization.signUpButton(language)

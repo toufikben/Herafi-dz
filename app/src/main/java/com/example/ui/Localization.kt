@@ -380,6 +380,21 @@ object Localization {
             AppLanguage.FR -> "Adresse email invalide"
             AppLanguage.EN -> "Invalid email address"
         }
+        "error_invalid_phone" -> when (lang) {
+            AppLanguage.AR -> "يرجى إدخال رقم هاتف جزائري صحيح"
+            AppLanguage.FR -> "Veuillez saisir un numéro de téléphone algérien valide"
+            AppLanguage.EN -> "Please enter a valid Algerian phone number"
+        }
+        "error_invalid_otp" -> when (lang) {
+            AppLanguage.AR -> "رمز التحقق يجب أن يتكون من 6 أرقام"
+            AppLanguage.FR -> "Le code OTP doit contenir 6 chiffres"
+            AppLanguage.EN -> "The OTP code must contain 6 digits"
+        }
+        "error_auth_not_configured" -> when (lang) {
+            AppLanguage.AR -> "خدمة المصادقة غير مهيأة حالياً"
+            AppLanguage.FR -> "Le service d'authentification n'est pas configuré"
+            AppLanguage.EN -> "Authentication service is not configured"
+        }
         "error_password_too_short" -> when (lang) {
             AppLanguage.AR -> "كلمة المرور يجب أن تكون 8 أحرف/أرقام على الأقل"
             AppLanguage.FR -> "Mot de passe trop court (min 8 caractères)"

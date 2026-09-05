@@ -554,15 +554,13 @@ fun HomeScreen(
                         onDismiss = { viewModel.closeAuthDialog() },
                         onLogout = { viewModel.logoutUser() },
                         onOpenServiceRequests = { viewModel.openServiceRequests() },
-                        onLogin = { email, password, onError ->
-                            viewModel.loginUser(email, password, onError)
+                        onRequestOtp = { phone, onSent, onError ->
+                            viewModel.requestPhoneOtp(phone, onSent, onError)
                         },
-                        onRegister = { fullName, email, password, phone, wilayaCode, onError ->
-                            viewModel.registerUser(fullName, email, password, phone, wilayaCode, onResult = onError)
-                        },
-                        onRegisterCraftsman = { fullName, email, password, categoryKey, phone, whatsapp, wilayaCode, commune, dailyRateDzd, yearsExperience, description, skillsCsv, onError ->
-                            viewModel.registerCraftsmanUser(
-                                fullName, email, password, categoryKey, phone, whatsapp, wilayaCode, commune, dailyRateDzd, yearsExperience, description, skillsCsv, onResult = onError
+                        onVerifyOtp = { phone, token, fullName, userType, wilayaCode, categoryKey, whatsapp, commune, dailyRateDzd, yearsExperience, description, skillsCsv, onError ->
+                            viewModel.verifyPhoneOtp(
+                                phone, token, fullName, userType, wilayaCode, categoryKey, whatsapp,
+                                commune, dailyRateDzd, yearsExperience, description, skillsCsv, onResult = onError
                             )
                         }
                     )

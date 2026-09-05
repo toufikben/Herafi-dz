@@ -9,8 +9,10 @@ import com.example.data.db.UserEntity
 import com.example.data.remote.SupabaseAuthApi
 import com.example.data.remote.SupabaseAuthApiProvider
 import com.example.data.remote.SupabaseApiProvider
+import com.example.data.remote.SupabaseOtpRequest
 import com.example.data.remote.SupabaseSignInRequest
 import com.example.data.remote.SupabaseSignUpRequest
+import com.example.data.remote.SupabaseVerifyOtpRequest
 import com.example.data.remote.UpsertProfileBody
 import java.io.IOException
 import java.util.Locale
@@ -193,6 +195,61 @@ class UserRepository(
 
         saveSession(user.id)
         return AuthResult.Success(user)
+    }
+
+    /** Requests a one-time SMS code through Supabase Auth. Returns null on success. */
+    suspend fun requestPhoneOtp(phone: String): String? {
+        val normalizedPhone = normalizePhone(phone) ?: return "error_invalid_phone"
+        val authApi = supabaseAuth ?: return "error_auth_not_configured"
+        return try {
+            val response = authApi.requestSmsOtp(SupabaseOtpRequest(phone = normalizedPhone))
+            if (response.isSuccessful) null else "error_auth_server"
+        } catch (throwable: Throwable) {
+            classifyAuthError(throwable, isSignIn = true)
+        }
+    }
+
+    /** Verifies an SMS code, persists the authenticated user locally, and stores the Supabase session. */
+    suspend fun verifyPhoneOtp(
+        phone: String,
+        token: String,
+        fullName: String = "",
+        userType: String = "CLIENT",
+        wilayaCode: Int = 16
+    ): AuthResult {
+        val normalizedPhone = normalizePhone(phone) ?: return AuthResult.Error("error_invalid_phone")
+        if (!token.matches(Regex("[0-9]{6}"))) return AuthResult.Error("error_invalid_otp")
+        val authApi = supabaseAuth ?: return AuthResult.Error("error_auth_not_configured")
+        val remote = runCatching {
+            authApi.verifySmsOtp(SupabaseVerifyOtpRequest(phone = normalizedPhone, token = token))
+        }.getOrElse { throwable -> return AuthResult.Error(classifyAuthError(throwable, isSignIn = true)) }
+        val remoteUser = remote.user ?: return AuthResult.Error("error_auth_unknown")
+        val existing = userDao.getUserById(remoteUser.id)
+        val metadataName = remoteUser.userMetadata?.get("full_name").orEmpty()
+        val user = existing ?: UserEntity(
+            id = remoteUser.id,
+            fullName = fullName.trim().ifBlank { metadataName.ifBlank { normalizedPhone } },
+            email = remoteUser.email ?: "$normalizedPhone@phone.herafi.local",
+            passwordHash = "",
+            passwordSalt = "",
+            userType = remoteUser.userMetadata?.get("user_type") ?: userType,
+            phone = normalizedPhone,
+            wilayaCode = remoteUser.userMetadata?.get("wilaya_code")?.toIntOrNull() ?: wilayaCode
+        ).also { userDao.insertUser(it) }
+        saveSession(user.id, remote.accessToken, remote.refreshToken)
+        ensureRemoteProfile(user)
+        return AuthResult.Success(user)
+    }
+
+    private fun normalizePhone(phone: String): String? {
+        val value = phone.trim().replace(" ", "").replace("-", "")
+        val normalized = when {
+            value.startsWith("+213") -> value
+            value.startsWith("00213") -> "+${value.drop(2)}"
+            value.startsWith("0") && value.length == 10 -> "+213${value.drop(1)}"
+            else -> value
+        }
+        return normalized.takeIf { it.matches(Regex("""\+213[567][0-9]{8}""")) }
     }
 
     suspend fun getSavedUser(): UserEntity? {

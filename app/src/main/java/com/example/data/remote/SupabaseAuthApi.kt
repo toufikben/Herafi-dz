@@ -27,6 +27,19 @@ data class SupabaseSignInRequest(
 )
 
 @JsonClass(generateAdapter = true)
+data class SupabaseOtpRequest(
+    val phone: String,
+    @Json(name = "create_user") val createUser: Boolean = true
+)
+
+@JsonClass(generateAdapter = true)
+data class SupabaseVerifyOtpRequest(
+    val phone: String,
+    val token: String,
+    val type: String = "sms"
+)
+
+@JsonClass(generateAdapter = true)
 data class SupabaseAuthIdentity(
     val id: String? = null
 )
@@ -54,6 +67,14 @@ interface SupabaseAuthApi {
     @POST("token?grant_type=password")
     @Headers("Content-Type: application/json")
     suspend fun signIn(@Body request: SupabaseSignInRequest): SupabaseAuthResponse
+
+    @POST("otp")
+    @Headers("Content-Type: application/json")
+    suspend fun requestSmsOtp(@Body request: SupabaseOtpRequest): retrofit2.Response<Unit>
+
+    @POST("verify")
+    @Headers("Content-Type: application/json")
+    suspend fun verifySmsOtp(@Body request: SupabaseVerifyOtpRequest): SupabaseAuthResponse
 
     @GET("user")
     suspend fun getCurrentUser(): SupabaseAuthUser
