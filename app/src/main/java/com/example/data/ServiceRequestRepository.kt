@@ -222,6 +222,17 @@ class ServiceRequestRepository(
         }
     }
 
+    private suspend fun findExistingRemoteRequest(
+        api: com.example.data.remote.SupabaseApi,
+        customerId: String,
+        clientRequestId: String
+    ): RemoteServiceRequest? = runCatching {
+        api.findServiceRequestByClientId(
+            customerId = "eq.$customerId",
+            clientRequestId = "eq.$clientRequestId"
+        ).firstOrNull()
+    }.getOrNull()
+
     suspend fun syncPendingRequests(): Int {
         val customerId = userRepository.getCurrentUserId() ?: return 0
         val api = SupabaseApiProvider.create(userRepository.getSupabaseAccessToken()) ?: return 0
@@ -237,19 +248,26 @@ class ServiceRequestRepository(
                     val existing: List<String> = moshiStringList().fromJson(localRequest.imageUrls) ?: emptyList()
                     (existing + newUrls).take(MAX_PHOTOS)
                 }.getOrDefault(emptyList())
-                val remote = api.createServiceRequest(
-                    CreateServiceRequestBody(
-                        client_request_id = localRequest.clientRequestId,
-                        customer_id = customerId,
-                        craftsman_id = localRequest.craftsmanId.toRemoteCraftsmanId(),
-                        category_key = localRequest.categoryKey,
-                        wilaya_code = localRequest.wilayaCode,
-                        commune = localRequest.commune,
-                        description = localRequest.description,
-                        status = localRequest.status,
-                        image_urls = finalImageUrls
-                    )
-                ).firstOrNull() ?: error("empty_response")
+                val remote = runCatching {
+                    api.createServiceRequest(
+                        CreateServiceRequestBody(
+                            client_request_id = localRequest.clientRequestId,
+                            customer_id = customerId,
+                            craftsman_id = localRequest.craftsmanId.toRemoteCraftsmanId(),
+                            category_key = localRequest.categoryKey,
+                            wilaya_code = localRequest.wilayaCode,
+                            commune = localRequest.commune,
+                            description = localRequest.description,
+                            status = localRequest.status,
+                            image_urls = finalImageUrls
+                        )
+                    ).firstOrNull() ?: error("empty_response")
+                }.getOrElse {
+                    // A timeout may happen after Supabase committed the row. Reconcile by the
+                    // unique (customer_id, client_request_id) key before retrying later.
+                    findExistingRemoteRequest(api, customerId, localRequest.clientRequestId)
+                        ?: throw it
+                }
                 dao.markSynced(
                     localId = localRequest.id,
                     remoteId = remote.id,
@@ -324,17 +342,24 @@ class ServiceRequestRepository(
         val api = SupabaseApiProvider.create(userRepository.getSupabaseAccessToken())
             ?: return ServiceRequestResult.SavedOffline(localRequest)
         return runCatching {
-            val remote = api.createServiceRequest(
+                        val remote = runCatching {
+                api.createServiceRequest(
                     CreateServiceRequestBody(
-                    client_request_id = localRequest.clientRequestId,
-                    customer_id = customerId,
-                    craftsman_id = localRequest.craftsmanId.toRemoteCraftsmanId(),
-                    category_key = localRequest.categoryKey,
-                    wilaya_code = localRequest.wilayaCode,
-                    commune = localRequest.commune,
-                    description = localRequest.description
-                )
-            ).firstOrNull() ?: error("empty_response")
+                        client_request_id = localRequest.clientRequestId,
+                        customer_id = customerId,
+                        craftsman_id = localRequest.craftsmanId.toRemoteCraftsmanId(),
+                        category_key = localRequest.categoryKey,
+                        wilaya_code = localRequest.wilayaCode,
+                        commune = localRequest.commune,
+                        description = localRequest.description,
+                        image_urls = uploadedUrls.take(MAX_PHOTOS)
+                    )
+                ).firstOrNull() ?: error("empty_response")
+            }.getOrElse {
+                findExistingRemoteRequest(api, customerId, localRequest.clientRequestId)
+                    ?: throw it
+            }
+
             dao.markSynced(
                 localId = localId,
                 remoteId = remote.id,

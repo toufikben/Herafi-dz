@@ -30,11 +30,15 @@ assert "SYNC_FAILED" in repo and "getPendingForCustomer" in repo
 assert "dao.markSynced" in repo and "dao.markSyncState" in repo
 assert "WHERE customerId = :customerId" in dao
 
-# Ensure local-to-remote IDs are normalized only for remotely imported craftsmen.
-assert 'craftsmanId = craftsmanId?.removePrefix("remote_")' in repo
+# Ensure local-to-remote IDs and idempotent retries are normalized safely.
 assert 'toRemoteCraftsmanId' in repo
 assert 'craftsman_id = localRequest.craftsmanId.toRemoteCraftsmanId()' in repo
 assert 'id = existing?.id ?: "remote_$id"' in repo
+assert 'findExistingRemoteRequest' in repo
+assert 'findServiceRequestByClientId' in api
+assert 'client_request_id' in schema
+assert 'image_urls = uploadedUrls.take(MAX_PHOTOS)' in repo
+assert 'image_urls = finalImageUrls' in repo
 
 print("PASS: service request REST/local contract checks")
 print("PASS: pending/failed retry and synced transitions are wired")

@@ -93,6 +93,15 @@ interface SupabaseApi {
         @Body request: CreateServiceRequestBody
     ): List<RemoteServiceRequest>
 
+    @GET("rest/v1/service_requests")
+    @Headers("Accept-Profile: public")
+    suspend fun findServiceRequestByClientId(
+        @Query("customer_id") customerId: String,
+        @Query("client_request_id") clientRequestId: String,
+        @Query("select") select: String = "*",
+        @Query("limit") limit: Int = 1
+    ): List<RemoteServiceRequest>
+
     @PATCH("rest/v1/service_requests")
     @Headers("Content-Profile: public", "Prefer: return=representation")
     suspend fun updateServiceRequestStatus(
