@@ -1,9 +1,11 @@
 package com.example.data
 
+import com.example.BuildConfig
 import com.example.data.db.BookmarkEntity
 import com.example.data.db.CraftsmanDao
 import com.example.data.db.CraftsmanEntity
 import com.example.data.db.ReviewEntity
+import com.example.data.model.AlgeriaWilayas
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -11,16 +13,26 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.UUID
 
-class CraftsmanRepository(private val dao: CraftsmanDao) {
+class CraftsmanRepository(
+    private val dao: CraftsmanDao,
+    /**
+     * Demo craftsmen and reviews are only ever seeded in debug builds. A release build
+     * starts empty and is filled exclusively from Supabase, so the directory never shows
+     * fictional profiles carrying a verification badge.
+     */
+    private val seedDemoData: Boolean = BuildConfig.DEBUG
+) {
 
     init {
-        // Seed initial data if DB is empty
-        CoroutineScope(Dispatchers.IO).launch {
-            val existing = dao.getAllCraftsmen().first()
-            if (existing.isEmpty()) {
-                dao.insertCraftsmen(SeedData.initialCraftsmen)
-                for (review in SeedData.sampleReviews) {
-                    dao.insertReview(review)
+        // Seed initial data if DB is empty (debug builds only)
+        if (seedDemoData) {
+            CoroutineScope(Dispatchers.IO).launch {
+                val existing = dao.getAllCraftsmen().first()
+                if (existing.isEmpty()) {
+                    dao.insertCraftsmen(SeedData.initialCraftsmen)
+                    for (review in SeedData.sampleReviews) {
+                        dao.insertReview(review)
+                    }
                 }
             }
         }
@@ -102,6 +114,12 @@ class CraftsmanRepository(private val dao: CraftsmanDao) {
         }
     }
 
+    /**
+     * Inserts a craftsman profile owned by [ownerId].
+     *
+     * Returns [Result.failure] instead of throwing: callers run inside coroutines where a
+     * thrown [IllegalArgumentException] would cancel the scope and crash the app.
+     */
     suspend fun registerNewCraftsman(
         ownerId: String? = null,
         name: String,
@@ -114,12 +132,14 @@ class CraftsmanRepository(private val dao: CraftsmanDao) {
         yearsExperience: Int,
         description: String,
         skillsCsv: String
-    ) {
+    ): Result<CraftsmanEntity> {
         val normalizedName = name.trim().take(80)
         val normalizedPhone = phone.trim().take(24)
-        require(normalizedName.isNotBlank()) { "Craftsman name cannot be blank" }
-        require(normalizedPhone.isNotBlank()) { "Craftsman phone cannot be blank" }
-        require(wilayaCode in 1..58) { "Invalid Wilaya code" }
+        if (normalizedName.isBlank()) return Result.failure(IllegalArgumentException("blank_name"))
+        if (normalizedPhone.isBlank()) return Result.failure(IllegalArgumentException("blank_phone"))
+        if (!AlgeriaWilayas.isValidCode(wilayaCode)) {
+            return Result.failure(IllegalArgumentException("invalid_wilaya"))
+        }
 
         val newWorker = CraftsmanEntity(
             id = "worker_${UUID.randomUUID()}",
@@ -142,6 +162,7 @@ class CraftsmanRepository(private val dao: CraftsmanDao) {
             ownerId = ownerId
         )
         dao.insertCraftsman(newWorker)
+        return Result.success(newWorker)
     }
 
     suspend fun updateOwnedCraftsmanAvailability(id: String, available: Boolean) {

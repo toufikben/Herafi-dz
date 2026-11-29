@@ -4,6 +4,7 @@ import com.example.BuildConfig
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.JsonClass
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import kotlinx.coroutines.runBlocking
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
@@ -130,12 +131,21 @@ interface SupabaseApi {
     ): retrofit2.Response<Unit>
 
     /**
-     * Generic authenticated POST for Auth endpoints (e.g. changing the password).
+     * Generic authenticated request for Auth endpoints.
+     * Supabase exposes `PUT /auth/v1/user` to update the current account; `POST` is not
+     * routed and returns 405.
      */
-    @HTTP(method = "POST", path = "auth/v1/user", hasBody = true)
-    suspend fun postAuth(
+    @HTTP(method = "PUT", path = "auth/v1/user", hasBody = true)
+    suspend fun updateAuthUser(
         @Body body: Map<String, String>
     ): retrofit2.Response<Map<String, Any>>
+
+    /** Exchanges a refresh token for a fresh access/refresh pair. */
+    @POST("auth/v1/token?grant_type=refresh_token")
+    @Headers("Content-Type: application/json")
+    suspend fun refreshSession(
+        @Body body: Map<String, String>
+    ): SupabaseAuthResponse
 }
 
 @JsonClass(generateAdapter = true)
@@ -185,7 +195,10 @@ data class RemoteReview(
     val reviewer_id: String,
     val score_ten: Double,
     val comment: String,
-    val created_at: String
+    val created_at: String,
+    /** Optional: present only after the reviews table gains the column. */
+    val reviewer_name: String? = null,
+    val request_id: String? = null
 )
 
 @JsonClass(generateAdapter = true)
@@ -263,6 +276,27 @@ data class EmbeddedCraftsman(
     val rating_score: Double
 )
 
+/**
+ * Bridge between the OkHttp layer and the session store.
+ *
+ * `UserRepository` registers the two lambdas at construction time, so the interceptor can
+ * read the freshest token and renew an expired one without depending on the repository
+ * (which would create a cycle).
+ */
+object SupabaseSessionBridge {
+    @Volatile
+    var tokenProvider: (() -> String?)? = null
+
+    @Volatile
+    var tokenRefresher: (suspend () -> Boolean)? = null
+
+    /** Refreshes the session and returns the new access token, or null on failure. */
+    fun refreshTokenBlocking(): String? = runBlocking {
+        val refreshed = runCatching { tokenRefresher?.invoke() }.getOrDefault(false)
+        if (refreshed) tokenProvider?.invoke() else null
+    }
+}
+
 private class SupabaseHeadersInterceptor(
     private val accessToken: String?
 ) : Interceptor {
@@ -270,9 +304,27 @@ private class SupabaseHeadersInterceptor(
         val builder = chain.request().newBuilder()
             .addHeader("apikey", BuildConfig.SUPABASE_ANON_KEY)
             .addHeader("Accept", "application/json")
-        if (!accessToken.isNullOrBlank()) builder.addHeader("Authorization", "Bearer $accessToken")
-        val request = builder.build()
-        return chain.proceed(request)
+        // Prefer the live token so a renewal performed elsewhere is picked up.
+        val liveToken = SupabaseSessionBridge.tokenProvider?.invoke()
+        val effectiveToken = liveToken?.takeIf { it.isNotBlank() } ?: accessToken
+        if (!effectiveToken.isNullOrBlank()) {
+            builder.addHeader("Authorization", "Bearer $effectiveToken")
+        }
+        val response = chain.proceed(builder.build())
+
+        // A single retry after renewing an expired token. Anything else is returned as-is
+        // so callers keep their existing error handling.
+        if (response.code != 401 || effectiveToken.isNullOrBlank()) return response
+        if (chain.request().url.encodedPath.contains("auth/v1/token")) return response
+
+        val renewed = SupabaseSessionBridge.refreshTokenBlocking() ?: return response
+        response.close()
+        return chain.proceed(
+            chain.request().newBuilder()
+                .removeHeader("Authorization")
+                .addHeader("Authorization", "Bearer $renewed")
+                .build()
+        )
     }
 }
 

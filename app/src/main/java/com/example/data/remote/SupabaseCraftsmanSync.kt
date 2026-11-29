@@ -3,6 +3,7 @@ package com.example.data.remote
 import com.example.data.db.CraftsmanDao
 import com.example.data.db.CraftsmanEntity
 import com.example.data.db.ReviewEntity
+import com.example.data.model.AlgeriaWilayas
 import retrofit2.HttpException
 import java.io.IOException
 
@@ -23,7 +24,11 @@ class SupabaseCraftsmanSync(
         val supabaseApi = api ?: return SyncResult.NotConfigured
         return runCatching {
             val remote = supabaseApi.getPublishedCraftsmen()
-            dao.insertCraftsmen(remote.map { it.toLocalEntity() })
+            val localRows = remote.map { it.toLocalEntity() }
+            dao.insertCraftsmen(localRows)
+            // Server is authoritative: any previously published row that is no longer in
+            // the response (suspended, deleted, unpublished) must disappear locally too.
+            dao.deleteRemoteCraftsmenNotIn(localRows.map { it.id })
             SyncResult.Success(remote.size)
         }.getOrElse { error ->
             error.toSyncFailure("Supabase request failed")
@@ -40,7 +45,7 @@ class SupabaseCraftsmanSync(
                 owner_id = ownerId,
                 name = local.name.trim().take(80),
                 category_key = local.categoryKey.trim().ifBlank { "BUILDER" },
-                wilaya_code = local.wilayaCode.coerceIn(0, 58).toString(),
+                wilaya_code = AlgeriaWilayas.normalizeCode(local.wilayaCode).toString(),
                 commune = local.commune.trim().take(80),
                 phone = local.phone.trim().take(24),
                 whatsapp = local.whatsapp.trim().take(24).ifBlank { null },
@@ -88,14 +93,23 @@ class SupabaseCraftsmanSync(
         return runCatching {
             val reviews = supabaseApi.getReviewsForCraftsman(remoteId)
             reviews.forEach { review ->
+                val localId = "remote_${review.id}"
+                // Preserve the server's creation time; falling back to "now" on every sync
+                // made every review look brand new and destroyed the ordering.
+                val created = parseIsoTimestamp(review.created_at) ?: System.currentTimeMillis()
                 dao.insertReview(
                     ReviewEntity(
-                        id = "remote_${review.id}",
+                        id = localId,
                         craftsmanId = "remote_${review.craftsman_id}",
-                        reviewerName = "مستخدم Herafi DZ",
+                        // Prefer the server-side name; never invent a shared placeholder.
+                        reviewerName = review.reviewer_name
+                            ?.trim()
+                            ?.take(80)
+                            ?.takeIf { it.isNotBlank() }
+                            ?: defaultReviewerLabel(review.reviewer_id),
                         scoreTen = review.score_ten.coerceIn(0.0, 10.0),
                         comment = review.comment.trim().take(500),
-                        timestamp = System.currentTimeMillis()
+                        timestamp = created
                     )
                 )
             }
@@ -104,6 +118,35 @@ class SupabaseCraftsmanSync(
             error.toSyncFailure("Supabase reviews request failed")
         }
     }
+}
+
+/** Parses the ISO-8601 timestamps Supabase returns, with or without milliseconds. */
+internal fun parseIsoTimestamp(value: String?): Long? {
+    if (value.isNullOrBlank()) return null
+    val patterns = listOf(
+        "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+        "yyyy-MM-dd'T'HH:mm:ssXXX",
+        "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+        "yyyy-MM-dd'T'HH:mm:ss'Z'"
+    )
+    for (pattern in patterns) {
+        val parsed = runCatching {
+            java.text.SimpleDateFormat(pattern, java.util.Locale.US).apply {
+                timeZone = java.util.TimeZone.getTimeZone("UTC")
+            }.parse(value)?.time
+        }.getOrNull()
+        if (parsed != null) return parsed
+    }
+    return null
+}
+
+/**
+ * Label shown when the server has no display name yet. It is derived from the reviewer id
+ * so two different reviewers never collapse into the same visible name.
+ */
+private fun defaultReviewerLabel(reviewerId: String): String {
+    val short = reviewerId.replace("-", "").take(4).uppercase()
+    return if (short.isBlank()) "مستخدم" else "مستخدم $short"
 }
 
 private fun Throwable.toSyncFailure(defaultMessage: String): SyncResult.Failed {
@@ -133,7 +176,7 @@ private fun RemoteCraftsman.toLocalEntity(
         categoryKey = category_key.trim().ifBlank { "BUILDER" },
         phone = phone.trim().take(24),
         whatsapp = (whatsapp ?: phone).trim().take(24),
-        wilayaCode = wilaya_code.toIntOrNull()?.coerceIn(1, 58) ?: 0,
+        wilayaCode = wilaya_code.toIntOrNull()?.let(AlgeriaWilayas::normalizeCode) ?: 0,
         commune = commune.trim().take(80),
         ratingScore = rating_score.coerceIn(0.0, 10.0),
         ratingCount = rating_count.coerceAtLeast(0),

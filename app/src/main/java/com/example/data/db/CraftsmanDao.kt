@@ -39,6 +39,16 @@ interface CraftsmanDao {
     @Query("DELETE FROM craftsmen WHERE id = :id")
     suspend fun deleteCraftsmanById(id: String)
 
+    /**
+     * Removes locally cached server rows that are no longer published.
+     * User-created craftsmen (no `remote_` prefix) are never touched here.
+     */
+    @Query("DELETE FROM craftsmen WHERE id LIKE 'remote_%' AND id NOT IN (:keepIds)")
+    suspend fun deleteRemoteCraftsmenNotIn(keepIds: List<String>)
+
+    @Query("DELETE FROM craftsmen WHERE id LIKE 'remote_%'")
+    suspend fun deleteAllRemoteCraftsmen()
+
     @Query("UPDATE craftsmen SET ratingScore = :newScore, ratingCount = :newCount WHERE id = :id")
     suspend fun updateCraftsmanRating(id: String, newScore: Double, newCount: Int)
 

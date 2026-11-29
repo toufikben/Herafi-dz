@@ -13,6 +13,7 @@ import com.example.data.db.ServiceRequestEntity
 import com.example.data.remote.SupabaseApiProvider
 import com.example.data.remote.SupabaseCraftsmanSync
 import com.example.data.remote.SyncResult
+import com.example.data.model.AlgeriaWilayas
 import com.example.data.model.AppLanguage
 import com.example.ui.Localization
 import com.example.data.prefs.AppPreferencesManager
@@ -431,8 +432,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Single-flight guard: repeated sign-ins must not stack polling loops. */
+    private var liveUpdatesJob: kotlinx.coroutines.Job? = null
+
     fun startLiveRequestUpdates() {
-        viewModelScope.launch {
+        if (liveUpdatesJob?.isActive == true) return
+        liveUpdatesJob = viewModelScope.launch {
             var lastSnapshot = emptySet<String>()
             while (true) {
                 try {
@@ -559,7 +564,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 is com.example.data.AuthResult.Success -> {
                     currentUser.value = res.user
                     if (userType.equals("CRAFTSMAN", ignoreCase = true)) {
-                        repository.registerNewCraftsman(
+                        val registered = repository.registerNewCraftsman(
                             ownerId = res.user.id,
                             name = fullName,
                             categoryKey = categoryKey,
@@ -572,7 +577,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             description = description,
                             skillsCsv = skillsCsv
                         )
-                        syncOwnedCraftsmanAfterLogin(res.user.id)
+                        if (registered.isSuccess) syncOwnedCraftsmanAfterLogin(res.user.id)
                     }
                     showAuthDialog.value = false
                     userNotification.value = Localization.Ui.text("login_success", language, "name" to res.user.fullName)
@@ -683,7 +688,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 is com.example.data.AuthResult.Success -> {
                     currentUser.value = res.user
                     // Add craftsman profile to directory
-                    repository.registerNewCraftsman(
+                    val registered = repository.registerNewCraftsman(
                         ownerId = res.user.id,
                         name = fullName,
                         categoryKey = categoryKey,
@@ -696,13 +701,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         description = description,
                         skillsCsv = skillsCsv
                     )
+                    if (registered.isFailure) {
+                        // Keep the account: the profile can be completed later from Settings.
+                        showAuthDialog.value = false
+                        userNotification.value = Localization.Ui.text("profile_incomplete", language)
+                        pendingAuthAction = null
+                        onResult(null)
+                        return@launch
+                    }
                     val syncResult = SupabaseCraftsmanSync(
                         dao = AppDatabase.getInstance(getApplication()).craftsmanDao(),
                         api = SupabaseApiProvider.create(userRepository.getSupabaseAccessToken())
                     ).upsertOwnedCraftsman(
                         ownerId = res.user.id,
-                        local = repository.getCraftsmanByOwnerId(res.user.id)
-                            ?: error("local_craftsman_profile_missing")
+                        local = registered.getOrThrow()
                     )
                     showAuthDialog.value = false
                     userNotification.value = if (syncResult is SyncResult.Failed) {
@@ -832,29 +844,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         isCraftsmanAvailable.value = available
         viewModelScope.launch {
             val uid = userRepository.getCurrentUserId() ?: return@launch
-            val local = repository.getCraftsmanByOwnerId(uid) ?: run {
-                repository.registerNewCraftsman(
-                    ownerId = uid,
-                    name = currentUser.value?.fullName ?: Localization.Ui.text("craftsman_word", language),
-                    categoryKey = "BUILDER",
-                    phone = currentUser.value?.phone ?: "",
-                    whatsapp = "",
-                    wilayaCode = currentUser.value?.wilayaCode ?: 16,
-                    commune = "",
-                    dailyRateDzd = 0,
-                    yearsExperience = 0,
-                    description = "",
-                    skillsCsv = ""
-                )
-                repository.getCraftsmanByOwnerId(uid)
-            } ?: return@launch
+            val existing = repository.getCraftsmanByOwnerId(uid)
+            if (existing == null) {
+                // No profile yet: never auto-create one. registerNewCraftsman requires a
+                // real phone number, so creating a blank profile here would throw and kill
+                // the coroutine. Send the user to complete the profile instead.
+                isCraftsmanAvailable.value = false
+                showSettingsDialog.value = true
+                userNotification.value = Localization.Ui.text("profile_required_first", language)
+                return@launch
+            }
+            val local = existing
             repository.updateOwnedCraftsmanAvailability(local.id, available)
             val api = SupabaseApiProvider.create(userRepository.getSupabaseAccessToken())
             val body = com.example.data.remote.UpsertCraftsmanBody(
                 owner_id = uid,
                 name = local.name,
                 category_key = local.categoryKey,
-                wilaya_code = local.wilayaCode.coerceIn(0, 58).toString(),
+                wilaya_code = AlgeriaWilayas.normalizeCode(local.wilayaCode).toString(),
                 commune = local.commune,
                 phone = local.phone,
                 whatsapp = local.whatsapp.ifBlank { local.phone },
@@ -887,25 +894,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val description = parts.getOrNull(5).orEmpty()
         viewModelScope.launch {
             val local = repository.getCraftsmanByOwnerId(uid) ?: run {
-                repository.registerNewCraftsman(
+                val created = repository.registerNewCraftsman(
                     ownerId = uid,
                     name = name.ifBlank { currentUser.value?.fullName ?: Localization.Ui.text("craftsman_word", language) },
                     categoryKey = "BUILDER",
                     phone = phone,
                     whatsapp = "",
-                    wilayaCode = wilaya.toIntOrNull()?.coerceIn(1, 58) ?: 16,
+                    wilayaCode = wilaya.toIntOrNull()?.let(AlgeriaWilayas::normalizeCode) ?: 16,
                     commune = commune,
                     dailyRateDzd = rate.toIntOrNull()?.coerceIn(0, 10_000_000) ?: 0,
                     yearsExperience = 0,
                     description = description,
                     skillsCsv = ""
                 )
-                repository.getCraftsmanByOwnerId(uid)
+                if (created.isFailure) {
+                    // Missing name or phone: report it instead of cancelling the coroutine.
+                    userNotification.value = Localization.Ui.text("profile_incomplete", language)
+                    return@launch
+                }
+                created.getOrNull()
             } ?: return@launch
             val available = local.isAvailable
             val newName = name.ifBlank { local.name }
             val newPhone = phone.ifBlank { local.phone }
-            val newWilaya = wilaya.toIntOrNull()?.coerceIn(1, 58) ?: local.wilayaCode
+            val newWilaya = wilaya.toIntOrNull()?.let(AlgeriaWilayas::normalizeCode) ?: local.wilayaCode
             val newCommune = commune.ifBlank { local.commune }
             val newRate = rate.toIntOrNull()?.coerceIn(0, 10_000_000) ?: local.dailyRateDzd
             val newDescription = description.ifBlank { local.description }
@@ -959,7 +971,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     owner_id = uid,
                     name = local.name,
                     category_key = local.categoryKey,
-                    wilaya_code = local.wilayaCode.coerceIn(1, 58).toString(),
+                    wilaya_code = AlgeriaWilayas.normalizeCode(local.wilayaCode).toString(),
                     commune = local.commune,
                     phone = local.phone,
                     whatsapp = local.whatsapp.ifBlank { null },
@@ -1025,7 +1037,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         skillsCsv: String
     ) {
         viewModelScope.launch {
-            repository.registerNewCraftsman(
+            val registered = repository.registerNewCraftsman(
                 name = name,
                 categoryKey = categoryKey,
                 phone = phone,
@@ -1037,6 +1049,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 description = description,
                 skillsCsv = skillsCsv
             )
+            if (registered.isFailure) {
+                userNotification.value = Localization.Ui.text("profile_incomplete", language)
+                return@launch
+            }
             filterState.value = filterState.value.copy(activeTab = MainTab.EXPLORE)
             userNotification.value = Localization.Ui.text("worker_registered_ok", language)
         }

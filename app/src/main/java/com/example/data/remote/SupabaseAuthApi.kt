@@ -78,15 +78,26 @@ interface SupabaseAuthApi {
 
     @GET("user")
     suspend fun getCurrentUser(): SupabaseAuthUser
+
+    /** Exchanges a refresh token for a fresh access/refresh pair. */
+    @POST("token?grant_type=refresh_token")
+    @Headers("Content-Type: application/json")
+    suspend fun refreshSession(
+        @Body body: Map<String, String>
+    ): SupabaseAuthResponse
 }
 
 private class SupabaseAuthHeadersInterceptor : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
-        val request = chain.request().newBuilder()
+        // Supabase's token endpoint accepts the current access token as a Bearer in
+        // some configurations; never send a stale one from the app session here.
+        val builder = chain.request().newBuilder()
             .addHeader("apikey", BuildConfig.SUPABASE_ANON_KEY)
             .addHeader("Accept", "application/json")
-            .build()
-        return chain.proceed(request)
+        SupabaseSessionBridge.tokenProvider?.invoke()?.let { token ->
+            if (token.isNotBlank()) builder.addHeader("Authorization", "Bearer $token")
+        }
+        return chain.proceed(builder.build())
     }
 }
 
