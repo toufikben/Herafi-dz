@@ -29,9 +29,9 @@ object Localization {
     }
 
     fun allWilayas(lang: AppLanguage): String = when (lang) {
-        AppLanguage.AR -> "جميع الولايات (58)"
-        AppLanguage.FR -> "Toutes les Wilayas (58)"
-        AppLanguage.EN -> "All Wilayas (58)"
+        AppLanguage.AR -> "جميع الولايات (69)"
+        AppLanguage.FR -> "Toutes les Wilayas (69)"
+        AppLanguage.EN -> "All Wilayas (69)"
     }
 
     fun sortBy(lang: AppLanguage): String = when (lang) {

@@ -1,6 +1,8 @@
 package com.example.data.remote
 
 import com.example.data.model.AlgeriaWilayas
+import com.example.data.model.AppLanguage
+import com.example.ui.Localization
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -34,6 +36,13 @@ class P1RegressionTest {
         assertEquals(69, AlgeriaWilayas.normalizeCode(70))
         assertEquals(58, AlgeriaWilayas.normalizeCode(58))
         assertFalse(AlgeriaWilayas.isValidCode(70))
+    }
+
+    @Test
+    fun `N1 all wilayas label says 69 in every language`() {
+        for (lang in AppLanguage.entries) {
+            assertTrue(lang.name, Localization.allWilayas(lang).contains("69"))
+        }
     }
 
     @Test
