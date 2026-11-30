@@ -29,9 +29,9 @@ object Localization {
     }
 
     fun allWilayas(lang: AppLanguage): String = when (lang) {
-        AppLanguage.AR -> "جميع الولايات (58)"
-        AppLanguage.FR -> "Toutes les Wilayas (58)"
-        AppLanguage.EN -> "All Wilayas (58)"
+        AppLanguage.AR -> "جميع الولايات (69)"
+        AppLanguage.FR -> "Toutes les Wilayas (69)"
+        AppLanguage.EN -> "All Wilayas (69)"
     }
 
     fun sortBy(lang: AppLanguage): String = when (lang) {
@@ -551,6 +551,8 @@ object Localization {
                 "profile_edits_local" -> when (lang) { AppLanguage.AR -> "تم حفظ التعديلات محليًا؛ تعذر مزامنتها مع الخادم"; AppLanguage.FR -> "Modifications enregistrées localement ; impossible de synchroniser avec le serveur"; AppLanguage.EN -> "Edits saved locally; could not sync with the server" }
                 "profile_updated_ok" -> when (lang) { AppLanguage.AR -> "تم تحديث ملفك الحرفي بنجاح"; AppLanguage.FR -> "Votre profil artisan a été mis à jour avec succès"; AppLanguage.EN -> "Your craftsman profile was updated successfully" }
                 "profile_reset_ok" -> when (lang) { AppLanguage.AR -> "تم إعادة تعيين ملفك الحرفي إلى الحالة الأولية"; AppLanguage.FR -> "Votre profil artisan a été réinitialisé"; AppLanguage.EN -> "Your craftsman profile was reset to its initial state" }
+                "profile_required_first" -> when (lang) { AppLanguage.AR -> "أكمل ملفك الحرفي أولاً (الاسم ورقم الهاتف مطلوبان) قبل تفعيل التوفر"; AppLanguage.FR -> "Complétez d'abord votre profil artisan (nom et téléphone requis) avant d'activer la disponibilité"; AppLanguage.EN -> "Complete your craftsman profile first (name and phone required) before turning on availability" }
+                "profile_incomplete" -> when (lang) { AppLanguage.AR -> "الملف غير مكتمل: الاسم ورقم الهاتف مطلوبان"; AppLanguage.FR -> "Profil incomplet : le nom et le téléphone sont requis"; AppLanguage.EN -> "Incomplete profile: name and phone are required" }
                 "cannot_rate_self" -> when (lang) { AppLanguage.AR -> "لا يمكنك تقييم ملفك الخاص"; AppLanguage.FR -> "Vous ne pouvez pas évaluer votre propre profil"; AppLanguage.EN -> "You cannot rate your own profile" }
                 "rating_added_ok" -> when (lang) { AppLanguage.AR -> "تمت إضافة تقييمك بنجاح! شكراً لك."; AppLanguage.FR -> "Votre avis a été ajouté avec succès ! Merci."; AppLanguage.EN -> "Your rating was added successfully! Thank you." }
                 "worker_registered_ok" -> when (lang) { AppLanguage.AR -> "تم تسجيل الحرفي بنجاح وإضافته إلى الدليل!"; AppLanguage.FR -> "Artisan enregistré avec succès et ajouté au guide !"; AppLanguage.EN -> "Craftsman registered and added to the directory!" }

@@ -15,7 +15,7 @@ data class CraftsmanEntity(
     val ratingScore: Double, // Out of 10.0 (e.g., 9.4)
     val ratingCount: Int,
     val dailyRateDzd: Int, // e.g. 4000 DZD
-    val isVerified: Boolean = true,
+    val isVerified: Boolean = false,
     val yearsExperience: Int = 5,
     val description: String = "",
     val skillsCsv: String = "", // e.g. "Villa building,Tilework,Plaster"

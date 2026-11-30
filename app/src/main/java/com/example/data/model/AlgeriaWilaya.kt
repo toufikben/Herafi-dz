@@ -66,12 +66,41 @@ object AlgeriaWilayas {
         AlgeriaWilaya(55, "تقرت", "Touggourt"),
         AlgeriaWilaya(56, "جانت", "Djanet"),
         AlgeriaWilaya(57, "المغير", "El M'Ghair"),
-        AlgeriaWilaya(58, "المنيعة", "El Meniaa")
+        AlgeriaWilaya(58, "المنيعة", "El Meniaa"),
+        // Wilayas 59-69 created by law 26-06 of 2026-04-04 (JO n°25) and named by
+        // presidential decree 26-206 (JO n°40, 2026-06-03). Transition period runs
+        // until 2026-12-31, so codes 1..58 must keep working alongside these.
+        AlgeriaWilaya(59, "أفلو", "Aflou"),
+        AlgeriaWilaya(60, "بريكة", "Barika"),
+        AlgeriaWilaya(61, "القنطرة", "El Kantara"),
+        AlgeriaWilaya(62, "بئر العاتر", "Bir El Ater"),
+        AlgeriaWilaya(63, "العريشة", "El Aricha"),
+        AlgeriaWilaya(64, "قصر الشلالة", "Ksar Chellala"),
+        AlgeriaWilaya(65, "عين وسارة", "Aïn Ouessara"),
+        AlgeriaWilaya(66, "مسعد", "Messaad"),
+        AlgeriaWilaya(67, "قصر البخاري", "Ksar El Boukhari"),
+        AlgeriaWilaya(68, "بوسعادة", "Bou Saâda"),
+        AlgeriaWilaya(69, "الأبيض سيدي الشيخ", "El Abiodh Sidi Cheikh")
     )
+
+    /** Lowest valid wilaya code. */
+    const val MIN_CODE = 1
+
+    /** Highest valid wilaya code (law 26-06 raised the count from 58 to 69). */
+    const val MAX_CODE = 69
+
+    /** Clamps any incoming code into the valid range, defaulting to Algiers. */
+    fun normalizeCode(code: Int): Int = code.coerceIn(MIN_CODE, MAX_CODE)
+
+    fun isValidCode(code: Int): Boolean = code in MIN_CODE..MAX_CODE
 
     fun getByCode(code: Int): AlgeriaWilaya {
         return list.find { it.code == code } ?: list[15] // Default Algiers
     }
+
+    /** Arabic/French/English display name for a code, falling back to Algiers. */
+    fun nameForCode(code: Int, lang: AppLanguage): String =
+        getNameForLanguage(getByCode(code), lang)
 
     fun getNameForLanguage(wilaya: AlgeriaWilaya, lang: AppLanguage): String {
         return when (lang) {

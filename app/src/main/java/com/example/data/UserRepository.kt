@@ -8,6 +8,7 @@ import com.example.data.db.UserDao
 import com.example.data.db.UserEntity
 import com.example.data.remote.SupabaseAuthApi
 import com.example.data.remote.SupabaseAuthApiProvider
+import com.example.data.remote.SupabaseSessionBridge
 import com.example.data.remote.SupabaseApiProvider
 import com.example.data.remote.SupabaseOtpRequest
 import com.example.data.remote.SupabaseSignInRequest
@@ -50,6 +51,9 @@ class UserRepository(
 
     init {
         migrateLegacySession()
+        // Let the OkHttp interceptor read the live token and renew it on 401.
+        SupabaseSessionBridge.tokenProvider = { getSupabaseAccessToken() }
+        SupabaseSessionBridge.tokenRefresher = { refreshSession() }
     }
 
     private fun migrateLegacySession() {
@@ -170,17 +174,14 @@ class UserRepository(
                 return AuthResult.Error(classifySignInError(throwable))
             }
             val remoteUser = remote.user ?: return AuthResult.Error("error_user_not_found")
-            val existing = userDao.getUserById(remoteUser.id)
-            val user = existing ?: UserEntity(
-                id = remoteUser.id,
-                fullName = remoteUser.userMetadata?.get("full_name") ?: trimmedEmail.substringBefore("@"),
-                email = remoteUser.email ?: trimmedEmail,
-                passwordHash = "",
-                passwordSalt = "",
-                userType = remoteUser.userMetadata?.get("user_type") ?: "CLIENT",
-                phone = remoteUser.userMetadata?.get("phone") ?: "",
-                wilayaCode = remoteUser.userMetadata?.get("wilaya_code")?.toIntOrNull() ?: 16
-            ).also { userDao.insertUser(it) }
+            val user = mergeRemoteUser(
+                remoteUser = remoteUser,
+                fallbackEmail = trimmedEmail,
+                fallbackName = trimmedEmail.substringBefore("@"),
+                fallbackType = "CLIENT",
+                fallbackPhone = "",
+                fallbackWilaya = 16
+            )
             saveSession(user.id, remote.accessToken, remote.refreshToken)
             ensureRemoteProfile(user)
             return AuthResult.Success(user)
@@ -224,21 +225,50 @@ class UserRepository(
             authApi.verifySmsOtp(SupabaseVerifyOtpRequest(phone = normalizedPhone, token = token))
         }.getOrElse { throwable -> return AuthResult.Error(classifyAuthError(throwable, isSignIn = true)) }
         val remoteUser = remote.user ?: return AuthResult.Error("error_auth_unknown")
-        val existing = userDao.getUserById(remoteUser.id)
-        val metadataName = remoteUser.userMetadata?.get("full_name").orEmpty()
-        val user = existing ?: UserEntity(
-            id = remoteUser.id,
-            fullName = fullName.trim().ifBlank { metadataName.ifBlank { normalizedPhone } },
-            email = remoteUser.email ?: "$normalizedPhone@phone.herafi.local",
-            passwordHash = "",
-            passwordSalt = "",
-            userType = remoteUser.userMetadata?.get("user_type") ?: userType,
-            phone = normalizedPhone,
-            wilayaCode = remoteUser.userMetadata?.get("wilaya_code")?.toIntOrNull() ?: wilayaCode
-        ).also { userDao.insertUser(it) }
+        val user = mergeRemoteUser(
+            remoteUser = remoteUser,
+            fallbackEmail = "$normalizedPhone@phone.herafi.local",
+            fallbackName = fullName.trim().ifBlank { normalizedPhone },
+            fallbackType = userType,
+            fallbackPhone = normalizedPhone,
+            fallbackWilaya = wilayaCode
+        )
         saveSession(user.id, remote.accessToken, remote.refreshToken)
         ensureRemoteProfile(user)
         return AuthResult.Success(user)
+    }
+
+    /**
+     * Reconciles the Supabase user with the local Room row on every login/OTP.
+     * `user_metadata` is authoritative for profile fields; a name changed on the server
+     * must show up locally after the next sign-in. Local password fields are preserved.
+     */
+    private suspend fun mergeRemoteUser(
+        remoteUser: com.example.data.remote.SupabaseAuthUser,
+        fallbackEmail: String,
+        fallbackName: String,
+        fallbackType: String,
+        fallbackPhone: String,
+        fallbackWilaya: Int
+    ): UserEntity {
+        val metadata = remoteUser.userMetadata.orEmpty()
+        val merged = UserEntity(
+            id = remoteUser.id,
+            fullName = metadata["full_name"]?.takeIf { it.isNotBlank() } ?: fallbackName,
+            email = remoteUser.email?.takeIf { it.isNotBlank() } ?: fallbackEmail,
+            passwordHash = "",
+            passwordSalt = "",
+            userType = metadata["user_type"]?.takeIf { it.isNotBlank() } ?: fallbackType,
+            phone = metadata["phone"]?.takeIf { it.isNotBlank() } ?: fallbackPhone,
+            wilayaCode = metadata["wilaya_code"]?.toIntOrNull() ?: fallbackWilaya
+        )
+        val existing = userDao.getUserById(remoteUser.id)
+        val finalUser = if (existing == null) merged else merged.copy(
+            passwordHash = existing.passwordHash,
+            passwordSalt = existing.passwordSalt
+        )
+        userDao.insertUser(finalUser)
+        return finalUser
     }
 
     private fun normalizePhone(phone: String): String? {
@@ -331,27 +361,41 @@ class UserRepository(
     }
 
     /**
-     * Change the current user's password via the Supabase Auth REST API.
-     * Stores the new session tokens when the API returns them.
+     * Change the current user's password via `PUT /auth/v1/user`.
+     *
+     * The response is the updated user object, not a token pair, so the existing session
+     * stays valid and must not be overwritten from it.
      */
-    suspend fun changePassword(newPassword: String): Boolean = try {
-        val token = getSupabaseAccessToken()
+    suspend fun changePassword(newPassword: String): Boolean {
+        val token = getSupabaseAccessToken() ?: return false
+        if (token.isBlank()) return false
         val api = SupabaseApiProvider.create(token) ?: return false
-        val response = api.postAuth(mapOf("password" to newPassword))
-        if (response.isSuccessful) {
-            val body = response.body()
-            if (body is Map<*, *>) {
-                getCurrentUserId()?.let { uid ->
-                    saveSession(
-                        uid,
-                        body["access_token"] as? String,
-                        body["refresh_token"] as? String
-                    )
-                }
-            }
-            true
-        } else {
+        return try {
+            api.updateAuthUser(mapOf("password" to newPassword)).isSuccessful
+        } catch (e: Exception) {
             false
+        }
+    }
+
+    /**
+     * Refreshes the stored Supabase session using the refresh token.
+     * Returns true when a new access token was persisted.
+     */
+    suspend fun refreshSession(): Boolean = try {
+        val refreshToken = prefs.getString("supabase_refresh_token", null)
+        val uid = getCurrentUserId()
+        val authApi = supabaseAuth
+        if (refreshToken.isNullOrBlank() || uid.isNullOrBlank() || authApi == null) {
+            false
+        } else {
+            val response = authApi.refreshSession(mapOf("refresh_token" to refreshToken))
+            val newAccess = response.accessToken
+            if (newAccess.isNullOrBlank()) {
+                false
+            } else {
+                saveSession(uid, newAccess, response.refreshToken ?: refreshToken)
+                true
+            }
         }
     } catch (e: Exception) {
         false

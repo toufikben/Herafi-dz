@@ -73,9 +73,12 @@ class ServiceRequestRepository(
                 body = com.example.data.remote.UpdateServiceRequestStatusBody(newStatus)
             ).firstOrNull() ?: error("empty_response")
             // Reflect the new status locally immediately, before the next polling tick.
-            dao.findById("remote_$remoteRequestId")?.let { local ->
-                dao.markSyncState(local.id, ServiceRequestEntity.SYNCED, System.currentTimeMillis())
+            // Local rows may be keyed by "remote_<id>" (imported) or by a UUID (created
+            // on this device), so resolve by remoteId instead of guessing the primary key.
+            val local = dao.findByRemoteId(remoteRequestId)
+            if (local != null) {
                 dao.setStatus(remoteRequestId, newStatus)
+                dao.markSyncState(local.id, ServiceRequestEntity.SYNCED, System.currentTimeMillis())
             }
             Unit
         }
