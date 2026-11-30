@@ -292,7 +292,7 @@ object SupabaseSessionBridge {
 
     /** Refreshes the session and returns the new access token, or null on failure. */
     fun refreshTokenBlocking(): String? = runBlocking {
-        val refreshed = runCatching { tokenRefresher?.invoke() }.getOrDefault(false)
+        val refreshed = runCatching { tokenRefresher?.invoke() == true }.getOrDefault(false)
         if (refreshed) tokenProvider?.invoke() else null
     }
 }

@@ -243,7 +243,7 @@ class UserRepository(
      * `user_metadata` is authoritative for profile fields; a name changed on the server
      * must show up locally after the next sign-in. Local password fields are preserved.
      */
-    private fun mergeRemoteUser(
+    private suspend fun mergeRemoteUser(
         remoteUser: com.example.data.remote.SupabaseAuthUser,
         fallbackEmail: String,
         fallbackName: String,
@@ -366,14 +366,15 @@ class UserRepository(
      * The response is the updated user object, not a token pair, so the existing session
      * stays valid and must not be overwritten from it.
      */
-    suspend fun changePassword(newPassword: String): Boolean = try {
-        val token = getSupabaseAccessToken()
-        if (token.isNullOrBlank()) return false
+    suspend fun changePassword(newPassword: String): Boolean {
+        val token = getSupabaseAccessToken() ?: return false
+        if (token.isBlank()) return false
         val api = SupabaseApiProvider.create(token) ?: return false
-        val response = api.updateAuthUser(mapOf("password" to newPassword))
-        response.isSuccessful
-    } catch (e: Exception) {
-        false
+        return try {
+            api.updateAuthUser(mapOf("password" to newPassword)).isSuccessful
+        } catch (e: Exception) {
+            false
+        }
     }
 
     /**
