@@ -14,8 +14,8 @@ android {
     applicationId = "com.aistudio.algeriacraftsmen.dzmprq"
     minSdk = 24
     targetSdk = 36
-    versionCode = 16
-    versionName = "1.7.0"
+    versionCode = 17
+    versionName = "1.8.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -25,7 +25,7 @@ android {
       val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
       storeFile = file(keystorePath)
       storePassword = System.getenv("STORE_PASSWORD")
-      keyAlias = "upload"
+      keyAlias = System.getenv("KEY_ALIAS") ?: "upload"
       keyPassword = System.getenv("KEY_PASSWORD")
     }
     create("debugConfig") {
@@ -36,12 +36,25 @@ android {
     }
   }
 
+  // A release build must be signed with the one stable upload key, otherwise
+  // every build carries a different signature and Android refuses to install it
+  // over the previous one (INSTALL_FAILED_UPDATE_INCOMPATIBLE): the app can never
+  // be updated in place. CI writes the keystore from a repository secret and
+  // exports KEYSTORE_PATH; the debug fallback only exists for builds without it.
+  val releaseKeystorePath = System.getenv("KEYSTORE_PATH")
+  val hasReleaseKeystore = releaseKeystorePath != null && file(releaseKeystorePath).exists()
+
   buildTypes {
     release {
       isCrunchPngs = false
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      signingConfig = signingConfigs.getByName("debugConfig")
+      signingConfig = if (hasReleaseKeystore) {
+        signingConfigs.getByName("release")
+      } else {
+        logger.warn("WARNING: KEYSTORE_PATH is not set; the release APK is signed with the debug key and cannot be installed over a previous build.")
+        signingConfigs.getByName("debugConfig")
+      }
     }
     debug { signingConfig = signingConfigs.getByName("debugConfig") }
   }
