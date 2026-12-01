@@ -185,6 +185,19 @@ const dump = () => results.forEach((r) => console.log(r.ok ? 'PASS' : 'FAIL', '|
   const upd = await rest(tcust, `reviews?request_id=eq.${req.id}&reviewer_id=eq.${ids.cust}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ comment: 'edited within 24h' }) });
   check('E2E-15 review editable within 24h', upd.status === 200 && (Array.isArray(upd.body) ? upd.body[0]?.comment === 'edited within 24h' : false), `${upd.status} ${JSON.stringify(upd.body).slice(0, 160)}`);
 
+  // The two parties must resolve each other's display name; the request list
+  // showed a raw uuid when this policy was missing.
+  const ownerId = ids.owner;
+  const custProf = await rest(towner, `profiles?select=id,display_name&id=eq.${ids.cust}`);
+  check('E2E-16 craftsman reads the customer profile', custProf.status === 200 && (custProf.body || [])[0]?.display_name === 'E2E Customer', `${custProf.status} ${JSON.stringify(custProf.body)}`);
+
+  const craftProf = await rest(tcust, `profiles?select=id,display_name&id=eq.${ownerId}`);
+  check('E2E-17 customer reads the craftsman profile', craftProf.status === 200 && (craftProf.body || [])[0]?.display_name === 'E2E Craftsman', `${craftProf.status} ${JSON.stringify(craftProf.body)}`);
+
+  // ...but a stranger still cannot read either profile.
+  const third = await rest(ANON, `profiles?select=id,display_name&id=eq.${ids.cust}`);
+  check('E2E-18 a stranger cannot read profiles', third.status >= 400 || (Array.isArray(third.body) && third.body.length === 0), `${third.status} rows=${Array.isArray(third.body) ? third.body.length : '?'}`);
+
   console.log('IDS ' + JSON.stringify({ ...ids, request: req.id }));
   dump();
   const failed = results.filter((r) => !r.ok).length;
