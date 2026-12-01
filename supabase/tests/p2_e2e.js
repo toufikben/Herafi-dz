@@ -198,6 +198,21 @@ const dump = () => results.forEach((r) => console.log(r.ok ? 'PASS' : 'FAIL', '|
   const third = await rest(ANON, `profiles?select=id,display_name&id=eq.${ids.cust}`);
   check('E2E-18 a stranger cannot read profiles', third.status >= 400 || (Array.isArray(third.body) && third.body.length === 0), `${third.status} rows=${Array.isArray(third.body) ? third.body.length : '?'}`);
 
+  // Deleting the account must delete the public craftsman profile too: with the
+  // old ON DELETE SET NULL the name and phone stayed publicly readable forever.
+  const beforeDelete = await rest(ANON, `craftsmen?select=id&id=eq.${ids.craft}`);
+  const deleted = await sql('delete from auth.users where id = $1', [ids.owner]);
+  const afterDelete = await rest(ANON, `craftsmen?select=id&id=eq.${ids.craft}`);
+  const remaining = Number((await sql('select count(*) c from public.craftsmen where id = $1', [ids.craft])).rows[0].c);
+  check(
+    'E2E-19 deleting the account deletes the public profile',
+    deleted.rowCount === 1 &&
+      Array.isArray(beforeDelete.body) && beforeDelete.body.length === 1 &&
+      Array.isArray(afterDelete.body) && afterDelete.body.length === 0 &&
+      remaining === 0,
+    `before=${beforeDelete.body.length} after=${afterDelete.body.length} rows=${remaining}`
+  );
+
   console.log('IDS ' + JSON.stringify({ ...ids, request: req.id }));
   dump();
   const failed = results.filter((r) => !r.ok).length;
