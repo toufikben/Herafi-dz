@@ -557,6 +557,7 @@ object Localization {
                 "rate_craftsman_action" -> when (lang) { AppLanguage.AR -> "قيّم الحرفي"; AppLanguage.FR -> "Évaluer l'artisan"; AppLanguage.EN -> "Rate craftsman" }
                 "rate_customer_action" -> when (lang) { AppLanguage.AR -> "قيّم العميل"; AppLanguage.FR -> "Évaluer le client"; AppLanguage.EN -> "Rate customer" }
                 "confirm_completion_action" -> when (lang) { AppLanguage.AR -> "تأكيد إنجاز العمل"; AppLanguage.FR -> "Confirmer l'achèvement"; AppLanguage.EN -> "Confirm completion" }
+                "awaiting_completion_action" -> when (lang) { AppLanguage.AR -> "بانتظار تأكيد العميل"; AppLanguage.FR -> "En attente du client"; AppLanguage.EN -> "Awaiting customer confirmation" }
                 "customer_review_title" -> when (lang) { AppLanguage.AR -> "تقييم العميل"; AppLanguage.FR -> "Évaluer le client"; AppLanguage.EN -> "Rate customer" }
                 "customer_review_saved" -> when (lang) { AppLanguage.AR -> "تم حفظ تقييم العميل"; AppLanguage.FR -> "Avis client enregistré"; AppLanguage.EN -> "Customer review saved" }
                 "clarity_label" -> when (lang) { AppLanguage.AR -> "وضوح الطلب"; AppLanguage.FR -> "Clarté de la demande"; AppLanguage.EN -> "Request clarity" }

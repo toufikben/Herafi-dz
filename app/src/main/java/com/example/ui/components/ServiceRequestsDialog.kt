@@ -232,11 +232,13 @@ private fun craftsmanActions(
             }
         }
         ServiceRequestEntity.STATUS_IN_PROGRESS -> {
-            TextButton(
-                onClick = { onUpdateStatus(request.remoteId ?: request.id, ServiceRequestEntity.STATUS_COMPLETED) }
-            ) {
-                Text(if (language == AppLanguage.AR) Localization.Ui.text("complete_work_action", language) else if (language == AppLanguage.FR) "Terminer" else "Complete")
-            }
+            // The craftsman works the job but cannot declare it finished: the
+            // customer confirms completion (or the 7-day fallback does). The
+            // server rejects this transition, so the button must not exist.
+            Text(
+                text = Localization.Ui.text("awaiting_completion_action", language),
+                style = MaterialTheme.typography.bodySmall
+            )
         }
         ServiceRequestEntity.STATUS_COMPLETED -> {
             TextButton(onClick = { onRateCustomer(request) }, modifier = Modifier.testTag("rate_customer_button")) {
