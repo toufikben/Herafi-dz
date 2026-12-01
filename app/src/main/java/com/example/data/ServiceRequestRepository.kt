@@ -13,7 +13,6 @@ import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import java.io.File
-import android.util.Base64
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.UUID
@@ -59,7 +58,8 @@ class ServiceRequestRepository(
         return merged.sortedByDescending { it.createdAt }
     }
 
-    suspend fun updateRequestStatusForCraftsman(
+    /** Status update initiated by the craftsman (or by the customer confirming completion). */
+    suspend fun updateRequestStatus(
         remoteRequestId: String,
         newStatus: String
     ): Result<Unit> {
@@ -293,18 +293,6 @@ class ServiceRequestRepository(
         return syncedCount
     }
 
-    /** Persist raw photo bytes locally so they can be re-uploaded when connectivity returns. */
-    private fun saveFailedPhotosLocally(bytesList: List<ByteArray>): List<String> {
-        val paths = mutableListOf<String>()
-        for (bytes in bytesList) {
-            runCatching {
-                val file = SupabaseStorage.savePendingBytes(appContext, bytes, "photo.jpg")
-                paths += file.absolutePath
-            }
-        }
-        return paths
-    }
-
     suspend fun createRequest(
         craftsmanId: String?,
         categoryKey: String,
@@ -321,11 +309,12 @@ class ServiceRequestRepository(
         }
 
         val localId = UUID.randomUUID().toString()
-        // Separate already-uploaded URLs from raw bytes that still need uploading
-        // (the UI sends raw compressed bytes when it could not upload them itself).
+        // The UI hands over public URLs for photos it already uploaded and the
+        // absolute path of the local file for a photo whose upload failed. Both
+        // are stored as-is: URLs in imageUrls, paths in pendingPhotoPaths for the
+        // retry pass. The image bytes never travel through this list.
         val uploadedUrls = imageUrls.filter { it.startsWith("http") }
-        val rawBytes = imageUrls.filter { it.startsWith("__pending__:") }
-            .map { Base64.decode(it.removePrefix("__pending__:"), Base64.DEFAULT) }
+        val pendingPaths = imageUrls.filter { !it.startsWith("http") }.filter { it.isNotBlank() }
         val localRequest = ServiceRequestEntity(
             id = localId,
             clientRequestId = localId,
@@ -336,7 +325,7 @@ class ServiceRequestRepository(
             commune = commune.trim().take(100),
             description = cleanDescription,
             imageUrls = moshiStringList().toJson(uploadedUrls.take(MAX_PHOTOS)),
-            pendingPhotoPaths = moshiStringList().toJson(saveFailedPhotosLocally(rawBytes)),
+            pendingPhotoPaths = moshiStringList().toJson(pendingPaths.take(MAX_PHOTOS)),
             status = ServiceRequestEntity.STATUS_OPEN,
             syncState = ServiceRequestEntity.SYNC_PENDING
         )

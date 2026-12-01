@@ -65,14 +65,18 @@ class CraftsmanRepository(
         comment: String,
         qualityScore: Double,
         punctualityScore: Double,
-        priceScore: Double,
         tagsCsv: String,
         currentCraftsman: CraftsmanEntity?,
-        currentUserId: String? = null
+        currentUserId: String? = null,
+        requestId: String? = null
     ) {
         val normalizedComment = comment.trim().take(500)
         val normalizedReviewer = reviewerName.trim().take(80).ifBlank { "مستعمل التطبيق" }
         val normalizedScore = scoreTen.coerceIn(0.0, 10.0)
+        // A review only counts toward the published rating when it is tied to a
+        // completed request. Reviews without a request stay visible as "previous
+        // reviews" but never change the verified average.
+        val verified = !requestId.isNullOrBlank()
         val review = ReviewEntity(
             id = UUID.randomUUID().toString(),
             craftsmanId = craftsmanId,
@@ -81,13 +85,19 @@ class CraftsmanRepository(
             comment = normalizedComment,
             qualityFinishScore = qualityScore.coerceIn(0.0, 10.0),
             punctualityScore = punctualityScore.coerceIn(0.0, 10.0),
-            priceFairnessScore = priceScore.coerceIn(0.0, 10.0),
-            tagsCsv = tagsCsv.trim().take(250)
+            tagsCsv = tagsCsv.trim().take(250),
+            requestId = requestId,
+            reviewerId = currentUserId,
+            isVerified = verified,
+            // P2-19: the row is saved before the upload so a network failure does
+            // not lose the review; retryPendingReviews() flushes it later.
+            syncState = if (verified) ReviewEntity.SYNC_PENDING else ReviewEntity.SYNCED
         )
         dao.insertReview(review)
 
-        // Calculate new average rating
-        if (currentCraftsman != null) {
+        // Verified reviews are already aggregated by the server trigger; the local
+        // average is updated only for verified ones so the two stay consistent.
+        if (verified && currentCraftsman != null) {
             val oldCount = currentCraftsman.ratingCount
             val oldScore = currentCraftsman.ratingScore
             val newCount = oldCount + 1
@@ -100,17 +110,164 @@ class CraftsmanRepository(
         // server-side trigger review_self_guard additionally blocks
         // self-reviewing, and a blank reviewer_id is rejected by RLS.
         if (craftsmanId.startsWith("remote_") && !currentUserId.isNullOrBlank()) {
-            runCatching {
-                com.example.data.remote.SupabaseApiProvider.create()?.createReview(
+            val api = com.example.data.remote.SupabaseApiProvider.create()
+            val uploaded = api != null && runCatching {
+                api.createReview(
                     com.example.data.remote.CreateReviewBody(
-                        id = UUID.randomUUID().toString(),
+                        id = review.id,
                         craftsman_id = craftsmanId.removePrefix("remote_"),
                         reviewer_id = currentUserId,
                         score_ten = normalizedScore,
-                        comment = normalizedComment.ifBlank { normalizedReviewer }
+                        comment = normalizedComment.ifBlank { normalizedReviewer },
+                        reviewer_name = normalizedReviewer,
+                        request_id = requestId,
+                        is_verified = verified
                     )
                 )
+            }.isSuccess
+            dao.markReviewSyncState(
+                review.id,
+                if (uploaded) ReviewEntity.SYNCED else ReviewEntity.SYNC_FAILED
+            )
+            // P2-20: the server owns the published average; read it back so the
+            // local row matches what every other device sees.
+            if (uploaded && verified) refreshCraftsmanRatingFromServer(craftsmanId)
+        }
+    }
+
+    /** Retries reviews saved locally while offline (P2-19). */
+    suspend fun retryPendingReviews() {
+        val api = com.example.data.remote.SupabaseApiProvider.create() ?: return
+        for (review in dao.getPendingReviews()) {
+            if (!review.craftsmanId.startsWith("remote_") || review.reviewerId.isNullOrBlank()) {
+                dao.markReviewSyncState(review.id, ReviewEntity.SYNCED)
+                continue
             }
+            val uploaded = runCatching {
+                api.createReview(
+                    com.example.data.remote.CreateReviewBody(
+                        id = review.id,
+                        craftsman_id = review.craftsmanId.removePrefix("remote_"),
+                        reviewer_id = review.reviewerId,
+                        score_ten = review.scoreTen,
+                        comment = review.comment.ifBlank { review.reviewerName },
+                        reviewer_name = review.reviewerName,
+                        request_id = review.requestId,
+                        is_verified = review.isVerified
+                    )
+                )
+            }.isSuccess
+            dao.markReviewSyncState(
+                review.id,
+                if (uploaded) ReviewEntity.SYNCED else ReviewEntity.SYNC_FAILED
+            )
+            if (uploaded && review.isVerified) {
+                refreshCraftsmanRatingFromServer(review.craftsmanId)
+            }
+        }
+    }
+
+    /** P2-20: pull the trigger-computed rating instead of trusting local math. */
+    private suspend fun refreshCraftsmanRatingFromServer(craftsmanId: String) {
+        if (!craftsmanId.startsWith("remote_")) return
+        val api = com.example.data.remote.SupabaseApiProvider.create() ?: return
+        val remote = runCatching {
+            api.getCraftsmanById("eq.${craftsmanId.removePrefix("remote_")}").firstOrNull()
+        }.getOrNull() ?: return
+        dao.updateCraftsmanRating(
+            craftsmanId,
+            remote.rating_score.coerceIn(0.0, 10.0),
+            remote.rating_count.coerceAtLeast(0)
+        )
+    }
+
+    /** Craftsman -> customer review. Saved locally first, then uploaded. */
+    suspend fun submitCustomerReview(
+        requestId: String,
+        customerId: String,
+        craftsmanId: String,
+        reviewerId: String,
+        scoreTen: Double,
+        clarity: Double?,
+        punctuality: Double?,
+        paymentReliability: Double?,
+        respect: Double?,
+        comment: String,
+        tagsCsv: String,
+        customerReviewDao: com.example.data.db.CustomerReviewDao
+    ) {
+        val review = com.example.data.db.CustomerReviewEntity(
+            id = UUID.randomUUID().toString(),
+            requestId = requestId,
+            customerId = customerId,
+            craftsmanId = craftsmanId,
+            reviewerId = reviewerId,
+            scoreTen = scoreTen.coerceIn(0.0, 10.0),
+            clarity = clarity?.coerceIn(0.0, 10.0),
+            punctuality = punctuality?.coerceIn(0.0, 10.0),
+            paymentReliability = paymentReliability?.coerceIn(0.0, 10.0),
+            respect = respect?.coerceIn(0.0, 10.0),
+            comment = comment.trim().take(500),
+            tagsCsv = tagsCsv.trim().take(250),
+            isVerified = true,
+            syncState = com.example.data.db.CustomerReviewEntity.SYNC_PENDING
+        )
+        customerReviewDao.insert(review)
+        val api = com.example.data.remote.SupabaseApiProvider.create()
+        val uploaded = api != null && runCatching {
+            api.createCustomerReview(
+                com.example.data.remote.CreateCustomerReviewBody(
+                    id = review.id,
+                    request_id = requestId,
+                    customer_id = customerId,
+                    craftsman_id = craftsmanId,
+                    reviewer_id = reviewerId,
+                    score = review.scoreTen,
+                    clarity = review.clarity,
+                    punctuality = review.punctuality,
+                    payment_reliability = review.paymentReliability,
+                    respect = review.respect,
+                    comment = review.comment,
+                    tags = review.tagsCsv.split(",").map { it.trim() }.filter { it.isNotBlank() },
+                    is_verified = true
+                )
+            )
+        }.isSuccess
+        customerReviewDao.markSyncState(
+            review.id,
+            if (uploaded) com.example.data.db.CustomerReviewEntity.SYNCED
+            else com.example.data.db.CustomerReviewEntity.SYNC_FAILED
+        )
+    }
+
+    /** Retries customer reviews saved while offline (P2-19). */
+    suspend fun retryPendingCustomerReviews(customerReviewDao: com.example.data.db.CustomerReviewDao) {
+        val api = com.example.data.remote.SupabaseApiProvider.create() ?: return
+        for (review in customerReviewDao.getPending()) {
+            val uploaded = runCatching {
+                api.createCustomerReview(
+                    com.example.data.remote.CreateCustomerReviewBody(
+                        id = review.id,
+                        request_id = review.requestId,
+                        customer_id = review.customerId,
+                        craftsman_id = review.craftsmanId,
+                        reviewer_id = review.reviewerId,
+                        score = review.scoreTen,
+                        clarity = review.clarity,
+                        punctuality = review.punctuality,
+                        payment_reliability = review.paymentReliability,
+                        respect = review.respect,
+                        comment = review.comment,
+                        tags = review.tagsCsv.split(",").map { it.trim() }.filter { it.isNotBlank() },
+                        is_verified = review.isVerified
+                    )
+                )
+            }.isSuccess
+            customerReviewDao.markSyncState(
+                review.id,
+                if (uploaded) com.example.data.db.CustomerReviewEntity.SYNCED
+                else com.example.data.db.CustomerReviewEntity.SYNC_FAILED
+            )
         }
     }
 

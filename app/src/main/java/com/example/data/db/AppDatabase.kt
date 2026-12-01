@@ -8,14 +8,15 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [CraftsmanEntity::class, ReviewEntity::class, BookmarkEntity::class, UserEntity::class, ServiceRequestEntity::class],
-    version = 11,
+    entities = [CraftsmanEntity::class, ReviewEntity::class, BookmarkEntity::class, UserEntity::class, ServiceRequestEntity::class, CustomerReviewEntity::class],
+    version = 13,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun craftsmanDao(): CraftsmanDao
     abstract fun userDao(): UserDao
     abstract fun serviceRequestDao(): ServiceRequestDao
+    abstract fun customerReviewDao(): CustomerReviewDao
 
     companion object {
         private val MIGRATION_4_5 = object : Migration(4, 5) {
@@ -52,6 +53,17 @@ abstract class AppDatabase : RoomDatabase() {
         private val MIGRATION_9_10 = object : Migration(9, 10) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE service_requests ADD COLUMN pendingPhotoPaths TEXT NOT NULL DEFAULT '[]'")
+            }
+        }
+
+        private val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // P2: verified two-way reviews. Legacy rows stay unverified and keep
+                // their existing scores, so no data is lost.
+                db.execSQL("ALTER TABLE reviews ADD COLUMN requestId TEXT")
+                db.execSQL("ALTER TABLE reviews ADD COLUMN reviewerId TEXT")
+                db.execSQL("ALTER TABLE reviews ADD COLUMN isVerified INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE reviews DROP COLUMN priceFairnessScore")
             }
         }
 
@@ -115,6 +127,36 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // P2: craftsman -> customer reviews plus retry state for both directions.
+                db.execSQL("ALTER TABLE reviews ADD COLUMN syncState TEXT NOT NULL DEFAULT 'synced'")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS customer_reviews (
+                        id TEXT NOT NULL,
+                        requestId TEXT NOT NULL,
+                        customerId TEXT NOT NULL,
+                        craftsmanId TEXT NOT NULL,
+                        reviewerId TEXT NOT NULL,
+                        scoreTen REAL NOT NULL,
+                        clarity REAL,
+                        punctuality REAL,
+                        paymentReliability REAL,
+                        respect REAL,
+                        comment TEXT NOT NULL,
+                        tagsCsv TEXT NOT NULL,
+                        isVerified INTEGER NOT NULL DEFAULT 1,
+                        timestamp INTEGER NOT NULL,
+                        syncState TEXT NOT NULL DEFAULT 'synced',
+                        PRIMARY KEY(id)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_customer_reviews_requestId_reviewerId ON customer_reviews(requestId, reviewerId)")
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -125,7 +167,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "herafi_dz_database.db"
                 )
-                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
                     .build()
                 INSTANCE = instance
                 instance

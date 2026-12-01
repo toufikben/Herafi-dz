@@ -193,12 +193,6 @@ object Localization {
         AppLanguage.EN -> "Punctuality"
     }
 
-    fun priceLabel(lang: AppLanguage): String = when (lang) {
-        AppLanguage.AR -> "عدالة ومناسبة السعر"
-        AppLanguage.FR -> "Équité du prix"
-        AppLanguage.EN -> "Fairness of Price"
-    }
-
     fun commentLabel(lang: AppLanguage): String = when (lang) {
         AppLanguage.AR -> "ملاحظاتك وانطباعك عن الخدمة"
         AppLanguage.FR -> "Votre commentaire sur le travail"
@@ -555,6 +549,22 @@ object Localization {
                 "profile_incomplete" -> when (lang) { AppLanguage.AR -> "الملف غير مكتمل: الاسم ورقم الهاتف مطلوبان"; AppLanguage.FR -> "Profil incomplet : le nom et le téléphone sont requis"; AppLanguage.EN -> "Incomplete profile: name and phone are required" }
                 "cannot_rate_self" -> when (lang) { AppLanguage.AR -> "لا يمكنك تقييم ملفك الخاص"; AppLanguage.FR -> "Vous ne pouvez pas évaluer votre propre profil"; AppLanguage.EN -> "You cannot rate your own profile" }
                 "rating_added_ok" -> when (lang) { AppLanguage.AR -> "تمت إضافة تقييمك بنجاح! شكراً لك."; AppLanguage.FR -> "Votre avis a été ajouté avec succès ! Merci."; AppLanguage.EN -> "Your rating was added successfully! Thank you." }
+                "rating_added_unverified" -> when (lang) { AppLanguage.AR -> "تم حفظ تقييمك كتقييم سابق. لتُحتسب في المعدّل الموثّق، اربطه بطلب خدمة مكتمل."; AppLanguage.FR -> "Votre avis a été enregistré comme avis antérieur. Pour compter dans la note vérifiée, liez-le à une demande terminée."; AppLanguage.EN -> "Your review was saved as a previous review. To count in the verified rating, link it to a completed request." }
+                "rating_verified_hint" -> when (lang) { AppLanguage.AR -> "هذا التقييم موثّق لأنه مرتبط بطلب خدمة مكتمل، وسيُحتسب في المعدّل العام."; AppLanguage.FR -> "Cet avis est vérifié car lié à une demande terminée ; il comptera dans la note globale."; AppLanguage.EN -> "This review is verified because it is linked to a completed request, and will count in the overall rating." }
+                "rating_unverified_hint" -> when (lang) { AppLanguage.AR -> "لا يوجد طلب مكتمل مع هذا الحرفي. سيُحفظ تقييمك كتقييم سابق ولن يغيّر المعدّل الموثّق."; AppLanguage.FR -> "Aucune demande terminée avec cet artisan. Votre avis sera conservé comme avis antérieur et ne changera pas la note vérifiée."; AppLanguage.EN -> "No completed request with this craftsman. Your review is kept as a previous review and will not change the verified rating." }
+                "rating_request_required" -> when (lang) { AppLanguage.AR -> "اختر الطلب المكتمل الذي تريد تقييمه"; AppLanguage.FR -> "Sélectionnez la demande terminée à évaluer"; AppLanguage.EN -> "Select the completed request you are reviewing" }
+                "verified_review" -> when (lang) { AppLanguage.AR -> "تقييم موثّق"; AppLanguage.FR -> "Avis vérifié"; AppLanguage.EN -> "Verified review" }
+                "rate_craftsman_action" -> when (lang) { AppLanguage.AR -> "قيّم الحرفي"; AppLanguage.FR -> "Évaluer l'artisan"; AppLanguage.EN -> "Rate craftsman" }
+                "rate_customer_action" -> when (lang) { AppLanguage.AR -> "قيّم العميل"; AppLanguage.FR -> "Évaluer le client"; AppLanguage.EN -> "Rate customer" }
+                "confirm_completion_action" -> when (lang) { AppLanguage.AR -> "تأكيد إنجاز العمل"; AppLanguage.FR -> "Confirmer l'achèvement"; AppLanguage.EN -> "Confirm completion" }
+                "awaiting_completion_action" -> when (lang) { AppLanguage.AR -> "بانتظار تأكيد العميل"; AppLanguage.FR -> "En attente du client"; AppLanguage.EN -> "Awaiting customer confirmation" }
+                "customer_review_title" -> when (lang) { AppLanguage.AR -> "تقييم العميل"; AppLanguage.FR -> "Évaluer le client"; AppLanguage.EN -> "Rate customer" }
+                "customer_review_saved" -> when (lang) { AppLanguage.AR -> "تم حفظ تقييم العميل"; AppLanguage.FR -> "Avis client enregistré"; AppLanguage.EN -> "Customer review saved" }
+                "clarity_label" -> when (lang) { AppLanguage.AR -> "وضوح الطلب"; AppLanguage.FR -> "Clarté de la demande"; AppLanguage.EN -> "Request clarity" }
+                "payment_reliability_label" -> when (lang) { AppLanguage.AR -> "الالتزام بالدفع"; AppLanguage.FR -> "Fiabilité du paiement"; AppLanguage.EN -> "Payment reliability" }
+                "respect_label" -> when (lang) { AppLanguage.AR -> "الاحترام وحسن التعامل"; AppLanguage.FR -> "Respect et savoir-vivre"; AppLanguage.EN -> "Respect and conduct" }
+                "review_saved_pending" -> when (lang) { AppLanguage.AR -> "تم حفظ تقييمك وسيُرسل عند عودة الشبكة"; AppLanguage.FR -> "Votre avis est enregistré et sera envoyé au retour du réseau"; AppLanguage.EN -> "Your review is saved and will be sent when the network returns" }
+                "completion_confirmed_ok" -> when (lang) { AppLanguage.AR -> "تم تأكيد إنجاز العمل"; AppLanguage.FR -> "Travail confirmé terminé"; AppLanguage.EN -> "Completion confirmed" }
                 "worker_registered_ok" -> when (lang) { AppLanguage.AR -> "تم تسجيل الحرفي بنجاح وإضافته إلى الدليل!"; AppLanguage.FR -> "Artisan enregistré avec succès et ajouté au guide !"; AppLanguage.EN -> "Craftsman registered and added to the directory!" }
                 "new_notification_title" -> when (lang) { AppLanguage.AR -> "تحديثات طلبات الخدمة"; AppLanguage.FR -> "Mises à jour des demandes de service"; AppLanguage.EN -> "Service request updates" }
                 "new_notification_body" -> when (lang) { AppLanguage.AR -> "إشعار عند وصول طلب خدمة جديد أو تغيّر حالة طلبك"; AppLanguage.FR -> "Alerte en cas de nouvelle demande de service ou de changement d'état de votre demande"; AppLanguage.EN -> "Notification when a new service request arrives or your request status changes" }
@@ -621,3 +631,4 @@ object Localization {
     fun worker_intro_text(lang: AppLanguage): String = when (lang) { AppLanguage.AR -> "أضف حرفيًا إلى الدليل حتى تتمكن من طلب خدماته"; AppLanguage.FR -> "Ajoutez un artisan au guide pour pouvoir demander ses services"; AppLanguage.EN -> "Add a craftsman to the directory to request their services" }
     fun pending_sync_banner(lang: AppLanguage, count: Int): String = when (lang) { AppLanguage.AR -> "توجد %d طلبات محلية بانتظار المزامنة".replace("%d", count.toString()); AppLanguage.FR -> "%d demandes locales en attente de synchronisation".replace("%d", count.toString()); AppLanguage.EN -> "%d local requests waiting to sync".replace("%d", count.toString()) }
 }
+

@@ -65,6 +65,12 @@ interface CraftsmanDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertReview(review: ReviewEntity)
 
+    @Query("UPDATE reviews SET syncState = :syncState WHERE id = :id")
+    suspend fun markReviewSyncState(id: String, syncState: String)
+
+    @Query("SELECT * FROM reviews WHERE syncState IN ('pending', 'failed') ORDER BY timestamp ASC")
+    suspend fun getPendingReviews(): List<ReviewEntity>
+
     // Bookmarks
     @Query("SELECT craftsmanId FROM bookmarks")
     fun getBookmarkIds(): Flow<List<String>>

@@ -45,6 +45,28 @@ interface SupabaseApi {
         @Query("order") order: String = "created_at.desc"
     ): List<RemoteReview>
 
+    @POST("rest/v1/customer_reviews")
+    @Headers("Content-Profile: public", "Prefer: return=minimal")
+    suspend fun createCustomerReview(
+        @Body review: CreateCustomerReviewBody
+    )
+
+    @GET("rest/v1/customer_reviews")
+    @Headers("Accept-Profile: public")
+    suspend fun getCustomerReviewsForCraftsman(
+        @Query("craftsman_id") craftsmanId: String,
+        @Query("select") select: String = "*",
+        @Query("order") order: String = "created_at.desc"
+    ): List<RemoteCustomerReview>
+
+    @GET("rest/v1/craftsmen")
+    @Headers("Accept-Profile: public")
+    suspend fun getCraftsmanById(
+        @Query("id") id: String,
+        @Query("select") select: String = "*",
+        @Query("limit") limit: Int = 1
+    ): List<RemoteCraftsman>
+
     @GET("rest/v1/craftsmen")
     @Headers("Accept-Profile: public")
     suspend fun getCraftsmanForOwner(
@@ -185,7 +207,11 @@ data class CreateReviewBody(
     val craftsman_id: String,
     val reviewer_id: String,
     val score_ten: Double,
-    val comment: String
+    val comment: String,
+    val reviewer_name: String? = null,
+    val request_id: String? = null,
+    /** False for legacy imports; true only for a completed request review. */
+    val is_verified: Boolean = false
 )
 
 @JsonClass(generateAdapter = true)
@@ -198,7 +224,13 @@ data class RemoteReview(
     val created_at: String,
     /** Optional: present only after the reviews table gains the column. */
     val reviewer_name: String? = null,
-    val request_id: String? = null
+    val request_id: String? = null,
+    val quality_score: Double? = null,
+    val punctuality_score: Double? = null,
+    val communication_score: Double? = null,
+    val professionalism_score: Double? = null,
+    val tags: List<String>? = null,
+    val is_verified: Boolean = false
 )
 
 @JsonClass(generateAdapter = true)

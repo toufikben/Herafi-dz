@@ -79,6 +79,13 @@ jobs:
         with:
           name: Herafi-DZ-v${{ steps.version.outputs.version }}-release.apk
           path: app/build/outputs/apk/release/app-release.apk
+          # Actions artifact storage on a free plan is small and shared with the
+          # GitHub Release asset below, which is the copy people actually install.
+          retention-days: 3
+          # A full artifact bucket must not mark a green build red: the unit
+          # tests, lint and the APK all succeeded by this point.
+          if-no-files-found: warn
+        continue-on-error: true
 
       - name: Create GitHub Release with APK (push to main only)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

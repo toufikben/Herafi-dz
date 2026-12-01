@@ -87,6 +87,7 @@ import com.example.ui.MainViewModel
 import com.example.ui.components.AuthDialog
 import com.example.ui.components.CraftsmanCard
 import com.example.ui.components.CraftsmanDetailSheet
+import com.example.ui.components.CustomerRatingDialog
 import com.example.ui.components.FilterBar
 import com.example.ui.components.shareCraftsmanProfile
 import com.example.ui.components.RatingSubmissionDialog
@@ -114,6 +115,8 @@ fun HomeScreen(
     val selectedCraftsman by viewModel.selectedCraftsman.collectAsStateWithLifecycle()
     val selectedReviews by viewModel.selectedCraftsmanReviews.collectAsStateWithLifecycle()
     val showRatingDialog by viewModel.showRatingDialog.collectAsStateWithLifecycle()
+    val showCustomerRatingDialog by viewModel.showCustomerRatingDialog.collectAsStateWithLifecycle()
+    val customerRatingRequest by viewModel.customerRatingRequest.collectAsStateWithLifecycle()
     val showServiceRequestDialog by viewModel.showServiceRequestDialog.collectAsStateWithLifecycle()
     val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
     val showAuthDialog by viewModel.showAuthDialog.collectAsStateWithLifecycle()
@@ -503,7 +506,6 @@ fun HomeScreen(
                                         language = language,
                                         onToggleBookmark = { viewModel.toggleBookmark(craftsman.id) },
                                         onClickDetails = { viewModel.openCraftsmanDetails(craftsman.id) },
-                                        onOpenRatingDialog = { viewModel.openRatingDialog() },
                                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                                     )
                                 }
@@ -548,7 +550,6 @@ fun HomeScreen(
                         onDismiss = { viewModel.closeCraftsmanDetails() },
                         onToggleBookmark = { viewModel.toggleBookmark(craftsman.id) },
                         onShareProfile = { shareCraftsmanProfile(context, craftsman, language) },
-                        onOpenRatingDialog = { viewModel.openRatingDialog() },
                         onRequestService = { viewModel.openServiceRequestDialog() }
                     )
                 }
@@ -596,7 +597,9 @@ fun HomeScreen(
                         isCraftsman = currentUser?.userType.equals("CRAFTSMAN", ignoreCase = true),
                         onUpdateStatus = { remoteRequestId, newStatus ->
                             viewModel.updateServiceRequestStatus(remoteRequestId, newStatus)
-                        }
+                        },
+                        onRateCraftsman = { request -> viewModel.openRatingForRequest(request) },
+                        onRateCustomer = { request -> viewModel.rateCustomerForRequest(request) }
                     )
                 }
                 if (showSettingsDialog) {
@@ -632,9 +635,29 @@ fun HomeScreen(
                         craftsman = selectedCraftsman!!,
                         language = language,
                         currentUser = currentUser,
+                        eligibleRequests = viewModel.eligibleRequestsForRating(),
                         onDismiss = { viewModel.closeRatingDialog() },
-                        onSubmitRating = { name, score, comment, qual, punct, price, tags ->
-                            viewModel.submitRating(name, score, comment, qual, punct, price, tags)
+                        onSubmitRating = { name, score, comment, qual, punct, tags, requestId ->
+                            viewModel.submitRating(name, score, comment, qual, punct, tags, requestId)
+                        }
+                    )
+                }
+
+                // Craftsman -> customer review (P2-13), completed requests only.
+                if (showCustomerRatingDialog && customerRatingRequest != null) {
+                    CustomerRatingDialog(
+                        request = customerRatingRequest!!,
+                        language = language,
+                        onDismiss = { viewModel.closeCustomerRatingDialog() },
+                        onSubmit = { score, clarity, punctuality, payment, respect, comment ->
+                            viewModel.submitCustomerReview(
+                                scoreTen = score,
+                                clarity = clarity,
+                                punctuality = punctuality,
+                                paymentReliability = payment,
+                                respect = respect,
+                                comment = comment
+                            )
                         }
                     )
                 }

@@ -3,7 +3,6 @@ package com.example.ui.components
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
-import android.util.Base64
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -75,8 +74,6 @@ fun ServiceRequestDialog(
     // Previews (URI) + ready-to-upload bytes indexed together.
     var pendingUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var pendingData by remember { mutableStateOf<List<Pair<ByteArray, String>>>(emptyList()) }
-    // Already-uploaded public URLs.
-    var uploadedUrls by remember { mutableStateOf<List<String>>(emptyList()) }
     val storage = remember { SupabaseStorage(context) }
 
     LaunchedEffect(description) {
@@ -135,19 +132,25 @@ fun ServiceRequestDialog(
             try {
                 // Upload each photo individually: succeeded URLs go into the
                 // request immediately; bytes that failed (offline, timeout, ...)
-                // are encoded as raw payloads so the repository can persist
-                // them locally and re-upload them once connectivity returns.
+                // are handed over as local files so the repository can re-upload
+                // them once connectivity returns.
+                //
+                // `storage.upload` performs blocking network I/O, so it must not
+                // run inside the Main dispatcher's launch scope by accident; it is
+                // already wrapped in withContext(IO) below. The failed photo is
+                // persisted as a file instead of being inlined as Base64: the old
+                // placeholder carried the whole JPEG through image_urls, which put
+                // megabytes of base64 in the request row.
                 val newUrls = withContext(Dispatchers.IO) {
                     pendingData.map { (bytes, fileName) ->
                         runCatching {
                             storage.upload(bytes, fileName)
-                        }.getOrElse { "__pending__:${Base64.encodeToString(bytes, Base64.NO_WRAP)}" }
+                        }.getOrElse {
+                            SupabaseStorage.savePendingBytes(context, bytes, fileName).absolutePath
+                        }
                     }
                 }
-                // Keep the __pending__ placeholders (raw Base64 payloads) so the
-                // repository can persist them locally and re-upload them later
-                // when connectivity returns (offline-first photo flow).
-                uploadedUrls = newUrls.filter { !it.startsWith("__pending__:") }
+                // Photo references are either a public URL or a local file path.
                 onSubmit(
                     craftsman.categoryKey,
                     craftsman.wilayaCode.toString(),

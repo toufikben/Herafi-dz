@@ -59,6 +59,7 @@ fun RatingSubmissionDialog(
     craftsman: CraftsmanEntity,
     language: AppLanguage,
     currentUser: com.example.data.db.UserEntity? = null,
+    eligibleRequests: List<com.example.data.db.ServiceRequestEntity> = emptyList(),
     onDismiss: () -> Unit,
     onSubmitRating: (
         reviewerName: String,
@@ -66,17 +67,17 @@ fun RatingSubmissionDialog(
         comment: String,
         qualityScore: Double,
         punctualityScore: Double,
-        priceScore: Double,
-        tagsCsv: String
+        tagsCsv: String,
+        requestId: String?
     ) -> Unit
 ) {
     var scoreTen by remember { mutableDoubleStateOf(9.0) }
     var qualityScore by remember { mutableDoubleStateOf(9.0) }
     var punctualityScore by remember { mutableDoubleStateOf(9.0) }
-    var priceScore by remember { mutableDoubleStateOf(9.0) }
 
-    var reviewerName by remember { mutableStateOf(currentUser?.fullName ?: "") }
+    val reviewerName = currentUser?.fullName ?: ""
     var comment by remember { mutableStateOf("") }
+    var selectedRequestId by remember { mutableStateOf(eligibleRequests.firstOrNull()?.remoteId ?: eligibleRequests.firstOrNull()?.id) }
 
     val availableTags = listOf(
         Localization.Ui.text("quick_on_time", language),
@@ -228,41 +229,55 @@ fun RatingSubmissionDialog(
                     )
                 }
 
-                Text(
-                    text = Localization.priceLabel(language),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Slider(
-                        value = priceScore.toFloat(),
-                        onValueChange = { priceScore = Math.round(it * 2.0) / 2.0 },
-                        valueRange = 1f..10f,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "${String.format("%.1f", priceScore)}/10",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp
-                    )
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Verification: only a review tied to a completed request counts
+                // toward the published rating. Without one it is kept as a
+                // previous review and never changes the average.
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(
+                            text = if (selectedRequestId != null)
+                                Localization.Ui.text("rating_verified_hint", language)
+                            else
+                                Localization.Ui.text("rating_unverified_hint", language),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (eligibleRequests.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            eligibleRequests.forEach { request ->
+                                val requestKey = request.remoteId ?: request.id
+                                val isSelected = selectedRequestId == requestKey
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (isSelected) GoldAccent.copy(alpha = 0.20f)
+                                            else MaterialTheme.colorScheme.surface,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 3.dp)
+                                        .clickable { selectedRequestId = requestKey }
+                                        .testTag("rating_request_option_${requestKey}")
+                                ) {
+                                    Text(
+                                        text = request.description.take(60),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        modifier = Modifier.padding(10.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Reviewer Name & Comment
-                OutlinedTextField(
-                    value = reviewerName,
-                    onValueChange = { reviewerName = it },
-                    label = { Text(Localization.fullName(language)) },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("reviewer_name_input")
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
+                // P2-14: the reviewer name comes from the signed-in account and is
+                // no longer editable, so a review cannot be posted under another name.
                 OutlinedTextField(
                     value = comment,
                     onValueChange = { comment = it },
@@ -327,8 +342,8 @@ fun RatingSubmissionDialog(
                                 comment,
                                 qualityScore,
                                 punctualityScore,
-                                priceScore,
-                                selectedTags.value.joinToString(",")
+                                selectedTags.value.joinToString(","),
+                                selectedRequestId
                             )
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = GoldAccent),

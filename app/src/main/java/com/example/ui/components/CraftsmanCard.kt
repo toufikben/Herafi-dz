@@ -79,7 +79,6 @@ fun CraftsmanCard(
     language: AppLanguage,
     onToggleBookmark: () -> Unit,
     onClickDetails: () -> Unit,
-    onOpenRatingDialog: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -417,35 +416,7 @@ fun CraftsmanCard(
                     )
                 }
 
-                // Rate Action Button
-                OutlinedButton(
-                    onClick = {
-                        onClickDetails()
-                        onOpenRatingDialog()
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier
-                        .weight(0.82f)
-                        .testTag("rate_button_${craftsman.id}"),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Star,
-                        contentDescription = null,
-                        tint = GoldAccent,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = if (language == AppLanguage.AR) Localization.Ui.text("rate_button", language) else if (language == AppLanguage.FR) "Noter" else "Rate",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = GoldAccent,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                // P2-11: rating action removed from public card; reviews happen from completed requests.
             }
         }
     }
