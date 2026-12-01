@@ -109,7 +109,13 @@ class SupabaseCraftsmanSync(
                             ?: defaultReviewerLabel(review.reviewer_id),
                         scoreTen = review.score_ten.coerceIn(0.0, 10.0),
                         comment = review.comment.trim().take(500),
-                        timestamp = created
+                        timestamp = created,
+                        qualityFinishScore = (review.quality_score ?: 9.0).coerceIn(0.0, 10.0),
+                        punctualityScore = (review.punctuality_score ?: 9.0).coerceIn(0.0, 10.0),
+                        tagsCsv = review.tags?.joinToString(",")?.take(250) ?: "",
+                        requestId = review.request_id,
+                        reviewerId = review.reviewer_id,
+                        isVerified = review.is_verified
                     )
                 )
             }

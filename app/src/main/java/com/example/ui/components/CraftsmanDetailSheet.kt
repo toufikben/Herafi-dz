@@ -84,7 +84,6 @@ fun CraftsmanDetailSheet(
     onDismiss: () -> Unit,
     onToggleBookmark: () -> Unit,
     onShareProfile: () -> Unit,
-    onOpenRatingDialog: () -> Unit,
     onRequestService: () -> Unit
 ) {
     val context = LocalContext.current
@@ -272,28 +271,7 @@ fun CraftsmanDetailSheet(
                                 )
                             }
 
-                            Button(
-                                onClick = onOpenRatingDialog,
-                                colors = ButtonDefaults.buttonColors(containerColor = GoldAccent),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.testTag("write_review_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Star,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = Localization.rateAndReview(language),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp,
-                                    color = Color.White,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
+                            // P2-11: rating is only possible from a completed request, not from the public profile.
                         }
                     }
 
@@ -568,11 +546,22 @@ fun ReviewItemCard(review: ReviewEntity, language: AppLanguage) {
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Column {
-                        Text(
-                            text = review.reviewerName,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = review.reviewerName,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            if (review.isVerified) {
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = Icons.Default.Verified,
+                                    contentDescription = Localization.Ui.text("verified_review", language),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
                         Text(
                             text = dateStr,
                             style = MaterialTheme.typography.labelSmall,

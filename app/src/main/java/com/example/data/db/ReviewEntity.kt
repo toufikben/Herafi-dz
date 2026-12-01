@@ -13,6 +13,19 @@ data class ReviewEntity(
     val timestamp: Long = System.currentTimeMillis(),
     val qualityFinishScore: Double = 9.0,
     val punctualityScore: Double = 9.0,
-    val priceFairnessScore: Double = 9.0,
-    val tagsCsv: String = "Punctual,Quality Finish"
-)
+    val tagsCsv: String = "Punctual,Quality Finish",
+    /** Null for legacy reviews imported before request-based verification. */
+    val requestId: String? = null,
+    /** The reviewer's Supabase user id. */
+    val reviewerId: String? = null,
+    /** Only verified reviews count toward the published rating. */
+    val isVerified: Boolean = false,
+    /** P2-19: local row saved before the upload; retried when the network returns. */
+    val syncState: String = SYNCED
+) {
+    companion object {
+        const val SYNCED = "synced"
+        const val SYNC_PENDING = "pending"
+        const val SYNC_FAILED = "failed"
+    }
+}

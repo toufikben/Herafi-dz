@@ -59,7 +59,8 @@ class ServiceRequestRepository(
         return merged.sortedByDescending { it.createdAt }
     }
 
-    suspend fun updateRequestStatusForCraftsman(
+    /** Status update initiated by the craftsman (or by the customer confirming completion). */
+    suspend fun updateRequestStatus(
         remoteRequestId: String,
         newStatus: String
     ): Result<Unit> {

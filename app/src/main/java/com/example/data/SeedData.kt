@@ -359,7 +359,6 @@ object SeedData {
             comment = "عمي رشيد معلم إحسان بامتياز، أتم بناء الطابق العلوي بالفيلّا في الموعد المحدد وبدقة جبارة.",
             qualityFinishScore = 10.0,
             punctualityScore = 10.0,
-            priceFairnessScore = 9.5,
             tagsCsv = "دقة المواعيد,عمل متقن,سعر عادل,احترام"
         ),
         ReviewEntity(
@@ -370,7 +369,6 @@ object SeedData {
             comment = "عمل ممتاز ونظيف جداً، يسدي النصائح المفيدة ويقتصد في مواد البناء.",
             qualityFinishScore = 9.8,
             punctualityScore = 9.5,
-            priceFairnessScore = 9.5,
             tagsCsv = "نظافة العمل,خبرة عالية"
         ),
         ReviewEntity(
@@ -381,7 +379,6 @@ object SeedData {
             comment = "حمزة قام بصباغة الصالون بديكور الخيال، النتيجة كانت أكثر من رائعة والألوان متناسقة جداً.",
             qualityFinishScore = 10.0,
             punctualityScore = 10.0,
-            priceFairnessScore = 10.0,
             tagsCsv = "لمسة فنية,نظافة التلوين,سريع"
         ),
         ReviewEntity(
@@ -392,7 +389,6 @@ object SeedData {
             comment = "تم تركيب التدفئة المركزية في منزلنا باحترافية، وقام باختبار جميع الأنابيب قبل المغادرة.",
             qualityFinishScore = 9.5,
             punctualityScore = 9.5,
-            priceFairnessScore = 9.5,
             tagsCsv = "تقني محترف,ضمان الخدمة"
         )
     )

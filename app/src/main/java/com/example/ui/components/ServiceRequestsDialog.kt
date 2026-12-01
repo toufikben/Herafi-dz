@@ -48,7 +48,9 @@ fun ServiceRequestsDialog(
     onRefresh: () -> Unit,
     onRetry: () -> Unit,
     isCraftsman: Boolean = false,
-    onUpdateStatus: (remoteRequestId: String, newStatus: String) -> Unit = { _, _ -> }
+    onUpdateStatus: (remoteRequestId: String, newStatus: String) -> Unit = { _, _ -> },
+    onRateCraftsman: (ServiceRequestEntity) -> Unit = {},
+    onRateCustomer: (ServiceRequestEntity) -> Unit = {}
 ) {
     val pendingCount = requests.count { it.syncState != ServiceRequestEntity.SYNCED }
     AlertDialog(
@@ -83,7 +85,7 @@ fun ServiceRequestsDialog(
                 } else {
                     LazyColumn(modifier = Modifier.height(360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(requests, key = { it.id }) { request ->
-                            RequestRow(request, language, onRetry, isCraftsman, onUpdateStatus)
+                            RequestRow(request, language, onRetry, isCraftsman, onUpdateStatus, onRateCraftsman, onRateCustomer)
                         }
                     }
                 }
@@ -103,7 +105,9 @@ private fun RequestRow(
     language: AppLanguage,
     onRetry: () -> Unit,
     isCraftsman: Boolean,
-    onUpdateStatus: (remoteRequestId: String, newStatus: String) -> Unit
+    onUpdateStatus: (remoteRequestId: String, newStatus: String) -> Unit,
+    onRateCraftsman: (ServiceRequestEntity) -> Unit,
+    onRateCustomer: (ServiceRequestEntity) -> Unit
 ) {
     val status = when (request.status) {
         ServiceRequestEntity.STATUS_OPEN -> Localization.Ui.text("status_open", language)
@@ -178,9 +182,13 @@ private fun RequestRow(
                         modifier = Modifier.testTag("retry_request_button")
                     ) { Text(if (language == AppLanguage.AR) Localization.Ui.text("retry_button", language) else if (language == AppLanguage.FR) "Réessayer" else "Retry") }
                 }
-                if (isCraftsman && request.syncState == ServiceRequestEntity.SYNCED) {
+                if (request.syncState == ServiceRequestEntity.SYNCED) {
                     Spacer(Modifier.weight(1f))
-                    craftsmanActions(request, language, onUpdateStatus)
+                    if (isCraftsman) {
+                        craftsmanActions(request, language, onUpdateStatus, onRateCustomer)
+                    } else {
+                        customerActions(request, language, onUpdateStatus, onRateCraftsman)
+                    }
                 }
             }
         }
@@ -191,7 +199,8 @@ private fun RequestRow(
 private fun craftsmanActions(
     request: ServiceRequestEntity,
     language: AppLanguage,
-    onUpdateStatus: (String, String) -> Unit
+    onUpdateStatus: (String, String) -> Unit,
+    onRateCustomer: (ServiceRequestEntity) -> Unit
 ) {
     when (request.status) {
         ServiceRequestEntity.STATUS_OPEN -> {
@@ -227,6 +236,35 @@ private fun craftsmanActions(
                 onClick = { onUpdateStatus(request.remoteId ?: request.id, ServiceRequestEntity.STATUS_COMPLETED) }
             ) {
                 Text(if (language == AppLanguage.AR) Localization.Ui.text("complete_work_action", language) else if (language == AppLanguage.FR) "Terminer" else "Complete")
+            }
+        }
+        ServiceRequestEntity.STATUS_COMPLETED -> {
+            TextButton(onClick = { onRateCustomer(request) }, modifier = Modifier.testTag("rate_customer_button")) {
+                Text(Localization.Ui.text("rate_customer_action", language))
+            }
+        }
+    }
+}
+
+@Composable
+private fun customerActions(
+    request: ServiceRequestEntity,
+    language: AppLanguage,
+    onUpdateStatus: (String, String) -> Unit,
+    onRateCraftsman: (ServiceRequestEntity) -> Unit
+) {
+    when (request.status) {
+        ServiceRequestEntity.STATUS_IN_PROGRESS -> {
+            TextButton(
+                onClick = { onUpdateStatus(request.remoteId ?: request.id, ServiceRequestEntity.STATUS_COMPLETED) },
+                modifier = Modifier.testTag("confirm_completion_button")
+            ) {
+                Text(Localization.Ui.text("confirm_completion_action", language))
+            }
+        }
+        ServiceRequestEntity.STATUS_COMPLETED -> {
+            TextButton(onClick = { onRateCraftsman(request) }, modifier = Modifier.testTag("rate_craftsman_button")) {
+                Text(Localization.Ui.text("rate_craftsman_action", language))
             }
         }
     }

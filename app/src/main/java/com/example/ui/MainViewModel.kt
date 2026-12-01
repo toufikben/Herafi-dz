@@ -55,6 +55,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val repository: CraftsmanRepository
     private val userRepository: com.example.data.UserRepository
     private lateinit var serviceRequestRepository: ServiceRequestRepository
+    private lateinit var database: AppDatabase
 
     val currentUser = MutableStateFlow<com.example.data.db.UserEntity?>(null)
     val showAuthDialog = MutableStateFlow(false)
@@ -76,11 +77,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return AppLanguage.entries.firstOrNull { it.code == code } ?: AppLanguage.AR
         }
     val serviceRequests = MutableStateFlow<List<ServiceRequestEntity>>(emptyList())
+    val showCustomerRatingDialog = MutableStateFlow(false)
+    val customerRatingRequest = MutableStateFlow<ServiceRequestEntity?>(null)
     val userNotification = MutableStateFlow<String?>(null)
     var pendingAuthAction: String? = null // "RATE", "REQUEST_SERVICE", "REQUESTS" or "ACCOUNT"
 
     init {
         val database = AppDatabase.getInstance(application)
+        this.database = database
         repository = CraftsmanRepository(database.craftsmanDao())
         userRepository = com.example.data.UserRepository(database.userDao(), application)
         serviceRequestRepository = ServiceRequestRepository(
@@ -374,6 +378,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshServiceRequests() {
         viewModelScope.launch {
+            // P2-19: flush reviews that were saved while offline before syncing requests.
+            runCatching { repository.retryPendingReviews() }
+            runCatching { repository.retryPendingCustomerReviews(database.customerReviewDao()) }
             val synced = serviceRequestRepository.syncPendingRequests()
             serviceRequests.value = serviceRequestRepository.getForCurrentUser().first()
             val result = serviceRequestRepository.refreshCurrentUserRequests()
@@ -391,13 +398,78 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun updateServiceRequestStatus(remoteRequestId: String, newStatus: String) {
         viewModelScope.launch {
-            val result = serviceRequestRepository.updateRequestStatusForCraftsman(remoteRequestId, newStatus)
+            val result = serviceRequestRepository.updateRequestStatus(remoteRequestId, newStatus)
             if (result.isSuccess) {
-                userNotification.value = Localization.Ui.text("status_updated_ok", language)
+                val key = if (newStatus == com.example.data.db.ServiceRequestEntity.STATUS_COMPLETED) "completion_confirmed_ok" else "status_updated_ok"
+                userNotification.value = Localization.Ui.text(key, language)
                 refreshServiceRequests()
             } else {
                 userNotification.value = Localization.Ui.text("status_updated_fail", language)
             }
+        }
+    }
+
+    fun openRatingForRequest(request: com.example.data.db.ServiceRequestEntity) {
+        val craftsmanId = request.craftsmanId ?: return
+        viewModelScope.launch {
+            // Ensure the craftsman is loaded/selected, then open the rating dialog.
+            val localId = if (craftsmanId.startsWith("remote_")) craftsmanId else "remote_$craftsmanId"
+            selectedCraftsmanId.value = localId
+            if (currentUser.value == null) {
+                pendingAuthAction = "RATE"
+                showAuthDialog.value = true
+            } else {
+                showRatingDialog.value = true
+            }
+        }
+    }
+
+    fun rateCustomerForRequest(request: com.example.data.db.ServiceRequestEntity) {
+        customerRatingRequest.value = request
+        showCustomerRatingDialog.value = true
+    }
+
+    fun closeCustomerRatingDialog() {
+        showCustomerRatingDialog.value = false
+        customerRatingRequest.value = null
+    }
+
+    /** Craftsman -> customer review (P2-13). Requires a completed, synced request. */
+    fun submitCustomerReview(
+        scoreTen: Double,
+        clarity: Double,
+        punctuality: Double,
+        paymentReliability: Double,
+        respect: Double,
+        comment: String
+    ) {
+        val request = customerRatingRequest.value ?: return
+        val reviewerId = currentUser.value?.id ?: return
+        val requestRemoteId = request.remoteId
+        val craftsmanRemoteId = request.craftsmanId?.removePrefix("remote_")
+        val customerId = request.customerId
+        if (requestRemoteId.isNullOrBlank() || craftsmanRemoteId.isNullOrBlank() || customerId.isBlank()) {
+            userNotification.value = Localization.Ui.text("status_updated_fail", language)
+            return
+        }
+        viewModelScope.launch {
+            repository.submitCustomerReview(
+                requestId = requestRemoteId,
+                customerId = customerId,
+                craftsmanId = craftsmanRemoteId,
+                reviewerId = reviewerId,
+                scoreTen = scoreTen,
+                clarity = clarity,
+                punctuality = punctuality,
+                paymentReliability = paymentReliability,
+                respect = respect,
+                comment = comment,
+                tagsCsv = "",
+                customerReviewDao = database.customerReviewDao()
+            )
+            showCustomerRatingDialog.value = false
+            customerRatingRequest.value = null
+            userNotification.value = Localization.Ui.text("customer_review_saved", language)
         }
     }
 
@@ -995,8 +1067,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         comment: String,
         qualityScore: Double,
         punctualityScore: Double,
-        priceScore: Double,
-        tagsCsv: String
+        tagsCsv: String,
+        requestId: String? = null
     ) {
         val workerId = selectedCraftsmanId.value ?: return
         viewModelScope.launch {
@@ -1014,13 +1086,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 comment = comment,
                 qualityScore = qualityScore,
                 punctualityScore = punctualityScore,
-                priceScore = priceScore,
                 tagsCsv = tagsCsv,
                 currentCraftsman = selectedEntity,
-                currentUserId = currentUser.value?.id
+                currentUserId = currentUser.value?.id,
+                requestId = requestId
             )
             showRatingDialog.value = false
-            userNotification.value = Localization.Ui.text("rating_added_ok", language)
+            userNotification.value = if (requestId.isNullOrBlank()) {
+                Localization.Ui.text("rating_added_unverified", language)
+            } else {
+                Localization.Ui.text("rating_added_ok", language)
+            }
+        }
+    }
+
+    /** Completed requests between the signed-in customer and the selected craftsman. */
+    fun eligibleRequestsForRating(): List<com.example.data.db.ServiceRequestEntity> {
+        val craftsman = selectedCraftsman.value ?: return emptyList()
+        val remoteCraftsmanId = craftsman.id.removePrefix("remote_")
+        return serviceRequests.value.filter { request ->
+            request.status == com.example.data.db.ServiceRequestEntity.STATUS_COMPLETED &&
+                (request.craftsmanId == craftsman.id || request.craftsmanId == remoteCraftsmanId)
         }
     }
 
