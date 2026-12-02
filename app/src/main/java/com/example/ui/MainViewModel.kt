@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
@@ -272,6 +273,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = emptyList()
     )
+
+    /**
+     * Requests this user already reviewed, in either direction.
+     *
+     * The rating button used to stay visible after a review was submitted, so a
+     * second tap hit the unique constraint and surfaced a raw conflict. The list
+     * lets the request row show "rated" instead of an action that cannot succeed.
+     */
+    val reviewedRequestIds: StateFlow<Set<String>> = currentUser
+        .map { it?.id }
+        .flatMapLatest { userId ->
+            if (userId == null) flowOf(emptySet())
+            else combine(
+                database.craftsmanDao().reviewedRequestIds(userId),
+                database.customerReviewDao().reviewedRequestIds(userId)
+            ) { mine, theirs -> (mine + theirs).filter { it.isNotBlank() }.toSet() }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptySet()
+        )
 
     // Show Rating Dialog
     val showRatingDialog = MutableStateFlow(false)
