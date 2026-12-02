@@ -98,6 +98,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             currentUser.value = userRepository.getSavedUser()
         }
 
+        // Notification preferences are persisted; without this the switches
+        // reverted to their defaults on every cold start.
+        viewModelScope.launch {
+            AppPreferencesManager.requestNotificationsEnabled(application).collect {
+                requestNotificationsEnabled.value = it
+            }
+        }
+        viewModelScope.launch {
+            AppPreferencesManager.craftsmenNotificationsEnabled(application).collect {
+                craftsmenNotificationEnabled.value = it
+            }
+        }
+        viewModelScope.launch {
+            AppPreferencesManager.notificationIntervalSeconds(application).collect {
+                notificationIntervalSeconds.value = it
+            }
+        }
+
         // Start live request updates once the user is signed in.
         viewModelScope.launch {
             currentUser.collect { user ->
@@ -567,23 +585,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             .map { "${it.remoteId ?: it.id}:${it.status}" }
                             .toSet()
                         if (NotificationPolicy.shouldNotify(requestNotificationsEnabled.value, lastSnapshot.isNotEmpty() && snapshot != lastSnapshot)) {
-                            val newlyOpened = requests.firstOrNull { it.status == ServiceRequestEntity.STATUS_OPEN }
+                            // "New" must mean a request that was not in the previous
+                            // snapshot. The old code picked any open request, so an
+                            // unrelated status change announced old work as new.
+                            val newlyOpened = requests.firstOrNull { req ->
+                                req.status == ServiceRequestEntity.STATUS_OPEN &&
+                                    lastSnapshot.none { s -> s.startsWith("${req.remoteId ?: req.id}:") }
+                            }
                             val statusChanged = requests.firstOrNull { req ->
                                 val oldKey = lastSnapshot.firstOrNull { s -> s.startsWith("${req.remoteId ?: req.id}:") }
                                     ?.substringAfterLast(":")
                                 oldKey != null && oldKey != req.status
                             }
-                            val title = if (isCraftsman && newlyOpened != null) Localization.Ui.text("new_request_title", language) else Localization.Ui.text("status_change_title", language)
-                            val body = when {
-                                isCraftsman && newlyOpened != null -> Localization.Ui.text("new_request_body", language)
-                                !isCraftsman && statusChanged != null -> Localization.Ui.text("status_change_body", language, "status" to when (statusChanged.status) { ServiceRequestEntity.STATUS_OPEN -> Localization.Ui.text("status_open", language); ServiceRequestEntity.STATUS_QUOTED -> Localization.Ui.text("status_quoted", language); ServiceRequestEntity.STATUS_ACCEPTED -> Localization.Ui.text("status_accepted", language); ServiceRequestEntity.STATUS_IN_PROGRESS -> Localization.Ui.text("status_in_progress", language); ServiceRequestEntity.STATUS_COMPLETED -> Localization.Ui.text("status_completed", language); ServiceRequestEntity.STATUS_CANCELLED -> Localization.Ui.text("status_cancelled", language); else -> statusChanged.status })
-                                else -> Localization.Ui.text("requests_update_body", language)
+                            // A craftsman has his own switch, which nothing used to
+                            // read, and he is only alerted about genuinely new work.
+                            val shouldAlert = if (isCraftsman) {
+                                NotificationPolicy.shouldAlertCraftsman(craftsmenNotificationEnabled.value, newlyOpened != null)
+                            } else {
+                                true
                             }
-                            com.example.ui.notifications.RequestNotifier.notify(
-                                getApplication(),
-                                title = title,
-                                body = body
-                            )
+                            if (shouldAlert) {
+                                val title = if (isCraftsman && newlyOpened != null) Localization.Ui.text("new_request_title", language) else Localization.Ui.text("status_change_title", language)
+                                val body = when {
+                                    isCraftsman && newlyOpened != null -> Localization.Ui.text("new_request_body", language)
+                                    !isCraftsman && statusChanged != null -> Localization.Ui.text("status_change_body", language, "status" to when (statusChanged.status) { ServiceRequestEntity.STATUS_OPEN -> Localization.Ui.text("status_open", language); ServiceRequestEntity.STATUS_QUOTED -> Localization.Ui.text("status_quoted", language); ServiceRequestEntity.STATUS_ACCEPTED -> Localization.Ui.text("status_accepted", language); ServiceRequestEntity.STATUS_IN_PROGRESS -> Localization.Ui.text("status_in_progress", language); ServiceRequestEntity.STATUS_COMPLETED -> Localization.Ui.text("status_completed", language); ServiceRequestEntity.STATUS_CANCELLED -> Localization.Ui.text("status_cancelled", language); else -> statusChanged.status })
+                                    else -> Localization.Ui.text("requests_update_body", language)
+                                }
+                                com.example.ui.notifications.RequestNotifier.notify(
+                                    getApplication(),
+                                    title = title,
+                                    body = body
+                                )
+                            }
                         }
                         lastSnapshot = snapshot
                     }
@@ -919,14 +952,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleRequestNotifications(enabled: Boolean) {
         requestNotificationsEnabled.value = enabled
+        viewModelScope.launch {
+            AppPreferencesManager.setRequestNotificationsEnabled(getApplication(), enabled)
+        }
     }
 
     fun toggleCraftsmanNotifications(enabled: Boolean) {
         craftsmenNotificationEnabled.value = enabled
+        viewModelScope.launch {
+            AppPreferencesManager.setCraftsmenNotificationsEnabled(getApplication(), enabled)
+        }
     }
 
     fun updateNotificationInterval(seconds: Int) {
         notificationIntervalSeconds.value = seconds
+        viewModelScope.launch {
+            AppPreferencesManager.setNotificationIntervalSeconds(getApplication(), seconds)
+        }
     }
     fun setThemeMode(mode: String) {
         settingsThemeMode.value = mode

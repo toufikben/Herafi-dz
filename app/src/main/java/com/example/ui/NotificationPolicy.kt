@@ -27,4 +27,11 @@ object NotificationPolicy {
     }
 
     fun shouldNotify(enabled: Boolean, hasChange: Boolean): Boolean = enabled && hasChange
+
+    /**
+     * A craftsman is alerted about new work, not about every status change of a
+     * request he already knows. The switch used to be rendered and never read.
+     */
+    fun shouldAlertCraftsman(isCraftsman: Boolean, hasNewOpenRequest: Boolean): Boolean =
+        isCraftsman && hasNewOpenRequest
 }

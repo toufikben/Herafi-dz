@@ -20,6 +20,9 @@ object AppPreferencesManager {
 
     private val KEY_THEME_DARK = stringPreferencesKey("theme_dark") // "dark", "light", "system"
     private val KEY_LANGUAGE = stringPreferencesKey("app_language") // "ar", "fr", "en"
+    private val KEY_REQUEST_NOTIFICATIONS = booleanPreferencesKey("request_notifications_enabled")
+    private val KEY_CRAFTSMEN_NOTIFICATIONS = booleanPreferencesKey("craftsmen_notifications_enabled")
+    private val KEY_NOTIFICATION_INTERVAL = stringPreferencesKey("notification_interval_seconds")
 
     enum class ThemeMode(val value: String, val displayName: String) {
         SYSTEM("system", "النظام"),
@@ -44,5 +47,29 @@ object AppPreferencesManager {
 
     suspend fun setLanguage(context: Context, code: String) {
         context.dataStore.edit { it[KEY_LANGUAGE] = code }
+    }
+
+    // Notification preferences. They used to live only in memory, so a user who
+    // switched notifications off got them back after every restart.
+
+    fun requestNotificationsEnabled(context: Context): Flow<Boolean> =
+        context.dataStore.data.map { it[KEY_REQUEST_NOTIFICATIONS] ?: true }
+
+    fun craftsmenNotificationsEnabled(context: Context): Flow<Boolean> =
+        context.dataStore.data.map { it[KEY_CRAFTSMEN_NOTIFICATIONS] ?: false }
+
+    fun notificationIntervalSeconds(context: Context): Flow<Int> =
+        context.dataStore.data.map { it[KEY_NOTIFICATION_INTERVAL]?.toIntOrNull() ?: 30 }
+
+    suspend fun setRequestNotificationsEnabled(context: Context, enabled: Boolean) {
+        context.dataStore.edit { it[KEY_REQUEST_NOTIFICATIONS] = enabled }
+    }
+
+    suspend fun setCraftsmenNotificationsEnabled(context: Context, enabled: Boolean) {
+        context.dataStore.edit { it[KEY_CRAFTSMEN_NOTIFICATIONS] = enabled }
+    }
+
+    suspend fun setNotificationIntervalSeconds(context: Context, seconds: Int) {
+        context.dataStore.edit { it[KEY_NOTIFICATION_INTERVAL] = seconds.toString() }
     }
 }
