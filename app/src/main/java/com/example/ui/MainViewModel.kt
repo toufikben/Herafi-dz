@@ -542,7 +542,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             var lastSnapshot = emptySet<String>()
             while (true) {
                 try {
-                    kotlinx.coroutines.delay(30_000L)
+                    // The refresh interval is a user setting; polling at a fixed
+                    // 30 seconds ignored it.
+                    kotlinx.coroutines.delay(NotificationPolicy.pollDelayMillis(notificationIntervalSeconds.value))
                     if (currentUser.value == null) continue
                     // Offline-first: retry sending locally-persisted requests and
                     // re-uploading their pending photos once connectivity returns.
@@ -564,7 +566,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         val snapshot = requests
                             .map { "${it.remoteId ?: it.id}:${it.status}" }
                             .toSet()
-                        if (lastSnapshot.isNotEmpty() && snapshot != lastSnapshot) {
+                        if (NotificationPolicy.shouldNotify(requestNotificationsEnabled.value, lastSnapshot.isNotEmpty() && snapshot != lastSnapshot)) {
                             val newlyOpened = requests.firstOrNull { it.status == ServiceRequestEntity.STATUS_OPEN }
                             val statusChanged = requests.firstOrNull { req ->
                                 val oldKey = lastSnapshot.firstOrNull { s -> s.startsWith("${req.remoteId ?: req.id}:") }
