@@ -91,11 +91,18 @@ class ServiceRequestRepository(
             ?: return Result.failure(IllegalStateException("not_configured"))
         return runCatching {
             val remoteRequests = api.getServiceRequestsForCraftsman(ownerFilter = "eq.$ownerId")
+            // The craftsman inbox must name the customer he is about to work for.
+            // This is the path the live update loop actually uses, so without the
+            // lookup every incoming request stayed anonymous.
+            val customerNames = fetchCustomerDisplayNames(
+                api,
+                remoteRequests.mapNotNull { it.customer_id.takeIf { id -> id.isNotBlank() } }.distinct()
+            )
             // Only the craftsman-side rows are replaced. Deleting every remote row
             // wiped the user's own customer requests on the same device.
             dao.deleteOtherCustomersRemoteRequests(ownerId)
             dao.insertAll(remoteRequests.map { remote ->
-                remote.toCraftsmanEntity(remote.craftsman_name)
+                remote.toCraftsmanEntity(remote.craftsman_name, customerNames[remote.customer_id])
             })
             // Requests assigned to any craftsman profile this user owns are managed
             // by this user, so surface them as own requests in the local list.
