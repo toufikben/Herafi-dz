@@ -27,7 +27,9 @@ data class CustomerReviewEntity(
     val respect: Double? = null,
     val comment: String = "",
     val tagsCsv: String = "",
-    val isVerified: Boolean = true,
+    // Verification is granted by the server (review_request_guard) once it sees a
+    // completed request; a locally built row must never start out verified.
+    val isVerified: Boolean = false,
     val timestamp: Long = System.currentTimeMillis(),
     val syncState: String = SYNCED
 ) {

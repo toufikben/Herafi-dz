@@ -83,12 +83,50 @@ class P2RegressionTest {
             paymentReliability = 10.0,
             respect = 9.5,
             comment = "clear brief",
-            isVerified = true
+            syncState = com.example.data.db.CustomerReviewEntity.SYNCED
         )
         assertEquals("customer-1", review.customerId)
         assertEquals("req-1", review.requestId)
-        assertTrue(review.isVerified)
+        assertFalse("a locally built review must not start verified", review.isVerified)
         assertEquals(com.example.data.db.CustomerReviewEntity.SYNCED, review.syncState)
+    }
+
+    @Test
+    fun `P2-13 customer review verification is granted by the server only`() {
+        // The row is written before the upload; claiming isVerified locally would
+        // present a rejected review as a verified one when the upload fails.
+        val fresh = com.example.data.db.CustomerReviewEntity(
+            id = "cr2",
+            requestId = "req-2",
+            customerId = "customer-2",
+            craftsmanId = "craftsman-2",
+            reviewerId = "craftsman-user-2",
+            scoreTen = 7.0
+        )
+        assertFalse(fresh.isVerified)
+        assertEquals(com.example.data.db.CustomerReviewEntity.SYNC_PENDING, fresh.syncState)
+    }
+
+    @Test
+    fun `P2-13 submitCustomerReview reports the server outcome`() {
+        val method = CraftsmanRepository::class.java.declaredMethods
+            .first { it.name == "submitCustomerReview" }
+        assertEquals(
+            "the caller must be able to tell a saved review from a rejected one",
+            "boolean",
+            method.returnType.simpleName.lowercase()
+        )
+    }
+
+    @Test
+    fun `P2-21 submitReview reports the server outcome`() {
+        val method = CraftsmanRepository::class.java.declaredMethods
+            .first { it.name == "submitReview" }
+        assertEquals(
+            "submitRating must not announce success for a review the server never saw",
+            "boolean",
+            method.returnType.simpleName.lowercase()
+        )
     }
 
     @Test
