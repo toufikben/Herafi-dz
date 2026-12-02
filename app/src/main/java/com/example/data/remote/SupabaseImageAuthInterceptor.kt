@@ -29,9 +29,10 @@ class SupabaseImageAuthInterceptor(
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val isStorage = request.url.encodedPath.contains("/storage/v1/object/")
-        val isOurProject = request.url.host == projectHost
 
-        if (!isStorage || !isOurProject || anonKey.isBlank()) return chain.proceed(request)
+        if (!isStorage || !isOurProject(request.url.host) || anonKey.isBlank()) {
+            return chain.proceed(request)
+        }
 
         val builder = request.newBuilder().header("apikey", anonKey)
         accessToken()?.takeIf { it.isNotBlank() }?.let {
@@ -52,21 +53,31 @@ class SupabaseImageAuthInterceptor(
             }.getOrDefault("")
         }
 
+        fun isOurProject(host: String?): Boolean =
+            projectHost.isNotBlank() && host == projectHost
+
+        /** Interceptor with the anon key and a token supplier. */
+        fun create(accessToken: () -> String?) =
+            SupabaseImageAuthInterceptor(BuildConfig.SUPABASE_ANON_KEY, accessToken)
+
         /**
-         * Coil 2.x interceptors belong on its OkHttp client. Returns a builder with
-         * the interceptor installed, so the caller owns when the loader is built.
+         * Coil 2.x interceptors belong on its OkHttp client.
+         *
+         * The token supplier builds `UserRepository`, whose constructor opens
+         * `EncryptedSharedPreferences` and therefore needs the Android keystore.
+         * That is unavailable under Robolectric, so the repository is created
+         * lazily on the first image request: application startup never touches it,
+         * and unit tests that never load a photo never reach the keystore.
          */
         fun installImageLoader(context: Context): ImageLoader {
-            val repo = UserRepository(
-                AppDatabase.getInstance(context.applicationContext).userDao(),
-                context.applicationContext
-            )
+            val app = context.applicationContext
+            val repo by lazy {
+                UserRepository(AppDatabase.getInstance(app).userDao(), app)
+            }
             val client = OkHttpClient.Builder()
-                .addInterceptor(SupabaseImageAuthInterceptor(BuildConfig.SUPABASE_ANON_KEY) {
-                    repo.getSupabaseAccessToken()
-                })
+                .addInterceptor(create { repo.getSupabaseAccessToken() })
                 .build()
-            return ImageLoader.Builder(context.applicationContext)
+            return ImageLoader.Builder(app)
                 .okHttpClient(client)
                 .build()
         }
