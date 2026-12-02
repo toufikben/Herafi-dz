@@ -453,7 +453,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         viewModelScope.launch {
-            repository.submitCustomerReview(
+            val saved = repository.submitCustomerReview(
                 requestId = requestRemoteId,
                 customerId = customerId,
                 craftsmanId = craftsmanRemoteId,
@@ -469,7 +469,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
             showCustomerRatingDialog.value = false
             customerRatingRequest.value = null
-            userNotification.value = Localization.Ui.text("customer_review_saved", language)
+            // Never claim the review was accepted when the server refused it: the
+            // row is kept locally for retry, so the honest message is "saved, will
+            // be sent later".
+            userNotification.value = Localization.Ui.text(
+                if (saved) "customer_review_saved" else "review_saved_pending",
+                language
+            )
         }
     }
 
@@ -1079,7 +1085,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 showRatingDialog.value = false
                 return@launch
             }
-            repository.submitReview(
+            val uploaded = repository.submitReview(
                 craftsmanId = workerId,
                 reviewerName = reviewerName,
                 scoreTen = scoreTen,
@@ -1092,10 +1098,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 requestId = requestId
             )
             showRatingDialog.value = false
-            userNotification.value = if (requestId.isNullOrBlank()) {
-                Localization.Ui.text("rating_added_unverified", language)
-            } else {
-                Localization.Ui.text("rating_added_ok", language)
+            userNotification.value = when {
+                // Nothing to verify against: a previous-review row that never
+                // claims to be verified.
+                requestId.isNullOrBlank() -> Localization.Ui.text("rating_added_unverified", language)
+                // The review is stored on the device and retried; saying "added"
+                // would claim the server accepted a review it never received.
+                !uploaded -> Localization.Ui.text("review_saved_pending", language)
+                else -> Localization.Ui.text("rating_added_ok", language)
             }
         }
     }

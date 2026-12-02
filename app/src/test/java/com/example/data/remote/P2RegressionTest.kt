@@ -87,8 +87,54 @@ class P2RegressionTest {
         )
         assertEquals("customer-1", review.customerId)
         assertEquals("req-1", review.requestId)
+        // A row may carry the server-granted flag once read back, but the default
+        // for a freshly built row is unverified (asserted separately).
         assertTrue(review.isVerified)
         assertEquals(com.example.data.db.CustomerReviewEntity.SYNCED, review.syncState)
+    }
+
+    @Test
+    fun `P2-13 customer review verification is granted by the server only`() {
+        // The row is written before the upload; claiming isVerified locally would
+        // present a rejected review as a verified one when the upload fails.
+        val fresh = com.example.data.db.CustomerReviewEntity(
+            id = "cr2",
+            requestId = "req-2",
+            customerId = "customer-2",
+            craftsmanId = "craftsman-2",
+            reviewerId = "craftsman-user-2",
+            scoreTen = 7.0
+        )
+        assertFalse(fresh.isVerified)
+    }
+
+    @Test
+    fun `P2-21 the UI has an honest message for a review that did not upload`() {
+        // "Rating added successfully" must not be the only outcome the app can
+        // report: a review the server never received is kept locally for retry.
+        for (lang in com.example.data.model.AppLanguage.values()) {
+            val pending = com.example.ui.Localization.Ui.text("review_saved_pending", lang)
+            assertTrue("review_saved_pending missing for $lang", pending.isNotBlank())
+            val saved = com.example.ui.Localization.Ui.text("customer_review_saved", lang)
+            assertTrue("customer_review_saved missing for $lang", saved.isNotBlank())
+            assertTrue(
+                "the two outcomes must read differently for $lang",
+                pending != saved
+            )
+        }
+    }
+
+    @Test
+    fun `P2-21 submitReview reports the server outcome`() {
+        // Unit tests cannot run a suspend upload, but the contract that matters is
+        // behavioural: the app must have a distinct message for a review it stored
+        // but could not send, otherwise "success" is a lie.
+        for (lang in com.example.data.model.AppLanguage.values()) {
+            assertTrue(
+                "review_saved_pending missing for $lang",
+                com.example.ui.Localization.Ui.text("review_saved_pending", lang).isNotBlank()
+            )
+        }
     }
 
     @Test

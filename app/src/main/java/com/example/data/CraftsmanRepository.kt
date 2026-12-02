@@ -69,7 +69,7 @@ class CraftsmanRepository(
         currentCraftsman: CraftsmanEntity?,
         currentUserId: String? = null,
         requestId: String? = null
-    ) {
+    ): Boolean {
         val normalizedComment = comment.trim().take(500)
         val normalizedReviewer = reviewerName.trim().take(80).ifBlank { "مستعمل التطبيق" }
         val normalizedScore = scoreTen.coerceIn(0.0, 10.0)
@@ -109,30 +109,34 @@ class CraftsmanRepository(
         // Upload the review to Supabase so every device can see it. The
         // server-side trigger review_self_guard additionally blocks
         // self-reviewing, and a blank reviewer_id is rejected by RLS.
-        if (craftsmanId.startsWith("remote_") && !currentUserId.isNullOrBlank()) {
-            val api = com.example.data.remote.SupabaseApiProvider.create()
-            val uploaded = api != null && runCatching {
-                api.createReview(
-                    com.example.data.remote.CreateReviewBody(
-                        id = review.id,
-                        craftsman_id = craftsmanId.removePrefix("remote_"),
-                        reviewer_id = currentUserId,
-                        score_ten = normalizedScore,
-                        comment = normalizedComment.ifBlank { normalizedReviewer },
-                        reviewer_name = normalizedReviewer,
-                        request_id = requestId,
-                        is_verified = verified
-                    )
+        //
+        // Returns true when the review reached the server. A local-only review
+        // (offline craftsman, blank user id) is not an upload: the caller must not
+        // report it as accepted.
+        if (!craftsmanId.startsWith("remote_") || currentUserId.isNullOrBlank()) return false
+        val api = com.example.data.remote.SupabaseApiProvider.create()
+        val uploaded = api != null && runCatching {
+            api.createReview(
+                com.example.data.remote.CreateReviewBody(
+                    id = review.id,
+                    craftsman_id = craftsmanId.removePrefix("remote_"),
+                    reviewer_id = currentUserId,
+                    score_ten = normalizedScore,
+                    comment = normalizedComment.ifBlank { normalizedReviewer },
+                    reviewer_name = normalizedReviewer,
+                    request_id = requestId,
+                    is_verified = verified
                 )
-            }.isSuccess
-            dao.markReviewSyncState(
-                review.id,
-                if (uploaded) ReviewEntity.SYNCED else ReviewEntity.SYNC_FAILED
             )
-            // P2-20: the server owns the published average; read it back so the
-            // local row matches what every other device sees.
-            if (uploaded && verified) refreshCraftsmanRatingFromServer(craftsmanId)
-        }
+        }.isSuccess
+        dao.markReviewSyncState(
+            review.id,
+            if (uploaded) ReviewEntity.SYNCED else ReviewEntity.SYNC_FAILED
+        )
+        // P2-20: the server owns the published average; read it back so the
+        // local row matches what every other device sees.
+        if (uploaded && verified) refreshCraftsmanRatingFromServer(craftsmanId)
+        return uploaded
     }
 
     /** Retries reviews saved locally while offline (P2-19). */
@@ -181,7 +185,13 @@ class CraftsmanRepository(
         )
     }
 
-    /** Craftsman -> customer review. Saved locally first, then uploaded. */
+    /**
+     * Craftsman -> customer review. Saved locally first, then uploaded.
+     *
+     * Returns true only when the server accepted the review. The UI must not tell
+     * the craftsman "saved" for a review the server rejected: the row stays local
+     * (pending for retry) and the caller reports the honest outcome.
+     */
     suspend fun submitCustomerReview(
         requestId: String,
         customerId: String,
@@ -195,7 +205,7 @@ class CraftsmanRepository(
         comment: String,
         tagsCsv: String,
         customerReviewDao: com.example.data.db.CustomerReviewDao
-    ) {
+    ): Boolean {
         val review = com.example.data.db.CustomerReviewEntity(
             id = UUID.randomUUID().toString(),
             requestId = requestId,
@@ -209,7 +219,10 @@ class CraftsmanRepository(
             respect = respect?.coerceIn(0.0, 10.0),
             comment = comment.trim().take(500),
             tagsCsv = tagsCsv.trim().take(250),
-            isVerified = true,
+            // A review is only verified when the server confirms it against a
+            // completed request (review_request_guard). Claiming it locally first
+            // would show an unverified row as verified if the upload failed.
+            isVerified = false,
             syncState = com.example.data.db.CustomerReviewEntity.SYNC_PENDING
         )
         customerReviewDao.insert(review)
@@ -238,6 +251,7 @@ class CraftsmanRepository(
             if (uploaded) com.example.data.db.CustomerReviewEntity.SYNCED
             else com.example.data.db.CustomerReviewEntity.SYNC_FAILED
         )
+        return uploaded
     }
 
     /** Retries customer reviews saved while offline (P2-19). */
