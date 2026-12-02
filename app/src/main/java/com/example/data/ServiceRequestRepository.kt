@@ -91,7 +91,9 @@ class ServiceRequestRepository(
             ?: return Result.failure(IllegalStateException("not_configured"))
         return runCatching {
             val remoteRequests = api.getServiceRequestsForCraftsman(ownerFilter = "eq.$ownerId")
-            dao.deleteRemoteRequests()
+            // Only the craftsman-side rows are replaced. Deleting every remote row
+            // wiped the user's own customer requests on the same device.
+            dao.deleteOtherCustomersRemoteRequests(ownerId)
             dao.insertAll(remoteRequests.map { remote ->
                 remote.toCraftsmanEntity(remote.craftsman_name)
             })
@@ -133,7 +135,9 @@ class ServiceRequestRepository(
                 limit = 1
             ).firstOrNull() ?: return@runCatching 0
             val remoteRequests = api.getServiceRequestsForCraftsman(ownerFilter = "eq.$ownerId")
-            dao.deleteRemoteRequests()
+            // Same scope as refreshForCraftsmanDirect: replace only the rows that
+            // belong to other customers, never the user's own orders.
+            dao.deleteOtherCustomersRemoteRequests(ownerId)
             dao.insertAll(remoteRequests.map { remote ->
                 remote.toCraftsmanEntity(remote.craftsman_name)
             })

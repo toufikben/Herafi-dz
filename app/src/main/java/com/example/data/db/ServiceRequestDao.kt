@@ -41,8 +41,17 @@ interface ServiceRequestDao {
     @Query("UPDATE service_requests SET status = :status, updatedAt = :now WHERE remoteId = :remoteId")
     suspend fun setStatus(remoteId: String, status: String, now: Long = System.currentTimeMillis())
 
-    @Query("DELETE FROM service_requests WHERE remoteId IS NOT NULL")
-    suspend fun deleteRemoteRequests(): Int
+    /**
+     * Drop the craftsman-side remote rows before a refresh.
+     *
+     * Scoped to requests the signed-in user is NOT the customer of: the same
+     * device holds the user's own customer requests, and the old unscoped delete
+     * removed those too, so a craftsman who also orders services lost their
+     * request list until the next customer refresh. Local unsynced rows have no
+     * remoteId and are never touched.
+     */
+    @Query("DELETE FROM service_requests WHERE remoteId IS NOT NULL AND customerId <> :currentUserId")
+    suspend fun deleteOtherCustomersRemoteRequests(currentUserId: String): Int
 
     @Query("UPDATE service_requests SET pendingPhotoPaths = :paths, updatedAt = :updatedAt WHERE id = :localId")
     suspend fun updatePendingPhotoPaths(localId: String, paths: String, updatedAt: Long)
