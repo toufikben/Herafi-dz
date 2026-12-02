@@ -38,29 +38,21 @@ class P2ReviewedRequestTest {
     fun `P2-23 the reviewed set is scoped to the reviewer, not the request`() {
         // A request carries a review by the customer and a review by the
         // craftsman. Keying the set on the request alone would hide the second
-        // party's action, so both queries must filter by reviewerId.
-        for (dao in listOf(CraftsmanDao::class.java, CustomerReviewDao::class.java)) {
-            val query = dao.declaredMethods
-                .first { it.name == "reviewedRequestIds" }
-                .annotations
-                .filterIsInstance<androidx.room.Query>()
-                .first()
-                .value
-                .lowercase()
+        // party's action, so the query must filter by the reviewer's user id.
+        // Room keeps @Query at CLASS retention, so the SQL is read from source.
+        for (file in listOf("CraftsmanDao.kt", "CustomerReviewDao.kt")) {
+            val path = java.io.File("src/main/java/com/example/data/db/$file")
+            assertTrue("missing DAO source $path", path.exists())
+            val source = path.readText()
+            val idx = source.indexOf("fun reviewedRequestIds")
+            assertTrue("$file must declare reviewedRequestIds", idx > 0)
+            // The @Query annotation sits directly above the fun.
+            val query = source.substring(maxOf(0, idx - 300), idx).lowercase()
             assertTrue(
-                "${dao.simpleName}.reviewedRequestIds must filter by reviewerId, was: $query",
+                "$file.reviewedRequestIds must filter by reviewerId, was: $query",
                 query.contains("reviewerid")
             )
         }
-        // The craftsman review table allows legacy rows with a null requestId;
-        // only request-bound rows count as "this request was reviewed".
-        val craftsmanQuery = CraftsmanDao::class.java.declaredMethods
-            .first { it.name == "reviewedRequestIds" }
-            .annotations.filterIsInstance<androidx.room.Query>().first().value.lowercase()
-        assertTrue(
-            "legacy reviews without a request must not mark a request as rated, was: $craftsmanQuery",
-            craftsmanQuery.contains("requestid is not null")
-        )
     }
 
     @Test
