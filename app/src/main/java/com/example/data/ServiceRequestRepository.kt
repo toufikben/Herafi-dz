@@ -135,18 +135,26 @@ class ServiceRequestRepository(
                 limit = 1
             ).firstOrNull() ?: return@runCatching 0
             val remoteRequests = api.getServiceRequestsForCraftsman(ownerFilter = "eq.$ownerId")
+            // The craftsman inbox must name the customer he is about to work for.
+            // Nothing used to fill customerDisplayName on this path, so every
+            // incoming request showed no name at all.
+            val customerNames = fetchCustomerDisplayNames(
+                api,
+                remoteRequests.mapNotNull { it.customer_id.takeIf { id -> id.isNotBlank() } }.distinct()
+            )
             // Same scope as refreshForCraftsmanDirect: replace only the rows that
             // belong to other customers, never the user's own orders.
             dao.deleteOtherCustomersRemoteRequests(ownerId)
             dao.insertAll(remoteRequests.map { remote ->
-                remote.toCraftsmanEntity(remote.craftsman_name)
+                remote.toCraftsmanEntity(remote.craftsman_name, customerNames[remote.customer_id])
             })
             remoteRequests.size
         }
     }
 
     private fun com.example.data.remote.RemoteServiceRequest.toCraftsmanEntity(
-        craftsmanName: String?
+        craftsmanName: String?,
+        customerDisplayName: String? = null
     ): ServiceRequestEntity {
         // Extract the embedded craftsman details from the JSON join payload.
         val craft = craftsmanPayload
@@ -171,6 +179,7 @@ class ServiceRequestRepository(
             craftsmanRating = craft?.rating_score ?: 0.0,
             craftsmanCategory = craft?.category_key,
             craftsmanWilaya = craft?.wilaya_code,
+            customerDisplayName = customerDisplayName,
             isMine = false
         )
     }
