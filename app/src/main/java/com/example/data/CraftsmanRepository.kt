@@ -66,6 +66,11 @@ class CraftsmanRepository(
         qualityScore: Double,
         punctualityScore: Double,
         tagsCsv: String,
+        /**
+         * Unused since the average became server-owned. Kept in the signature
+         * because callers and tests pass it positionally; removing it is a
+         * separate cleanup.
+         */
         currentCraftsman: CraftsmanEntity?,
         currentUserId: String? = null,
         requestId: String? = null
@@ -95,16 +100,10 @@ class CraftsmanRepository(
         )
         dao.insertReview(review)
 
-        // Verified reviews are already aggregated by the server trigger; the local
-        // average is updated only for verified ones so the two stay consistent.
-        if (verified && currentCraftsman != null) {
-            val oldCount = currentCraftsman.ratingCount
-            val oldScore = currentCraftsman.ratingScore
-            val newCount = oldCount + 1
-            val newAverage = ((oldScore * oldCount) + normalizedScore) / newCount
-            val roundedAverage = Math.round(newAverage * 10.0) / 10.0
-            dao.updateCraftsmanRating(craftsmanId, roundedAverage, newCount)
-        }
+        // The server owns the published average: its trigger aggregates reviews
+        // and, since 014, counts a review only once it is revealed. Recomputing
+        // the average here would disagree with every other device and, worse,
+        // would leave an invented number on screen when the upload below fails.
 
         // Upload the review to Supabase so every device can see it. The
         // server-side trigger review_self_guard additionally blocks
