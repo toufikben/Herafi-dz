@@ -50,7 +50,9 @@ fun ServiceRequestsDialog(
     isCraftsman: Boolean = false,
     onUpdateStatus: (remoteRequestId: String, newStatus: String) -> Unit = { _, _ -> },
     onRateCraftsman: (ServiceRequestEntity) -> Unit = {},
-    onRateCustomer: (ServiceRequestEntity) -> Unit = {}
+    onRateCustomer: (ServiceRequestEntity) -> Unit = {},
+    /** Remote ids of requests this user already reviewed; their rating action is spent. */
+    reviewedRequestIds: Set<String> = emptySet()
 ) {
     val pendingCount = requests.count { it.syncState != ServiceRequestEntity.SYNCED }
     AlertDialog(
@@ -85,7 +87,7 @@ fun ServiceRequestsDialog(
                 } else {
                     LazyColumn(modifier = Modifier.height(360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(requests, key = { it.id }) { request ->
-                            RequestRow(request, language, onRetry, isCraftsman, onUpdateStatus, onRateCraftsman, onRateCustomer)
+                            RequestRow(request, language, onRetry, isCraftsman, onUpdateStatus, onRateCraftsman, onRateCustomer, reviewedRequestIds)
                         }
                     }
                 }
@@ -107,8 +109,10 @@ private fun RequestRow(
     isCraftsman: Boolean,
     onUpdateStatus: (remoteRequestId: String, newStatus: String) -> Unit,
     onRateCraftsman: (ServiceRequestEntity) -> Unit,
-    onRateCustomer: (ServiceRequestEntity) -> Unit
+    onRateCustomer: (ServiceRequestEntity) -> Unit,
+    reviewedRequestIds: Set<String> = emptySet()
 ) {
+    val alreadyRated = (request.remoteId ?: request.id) in reviewedRequestIds
     val status = when (request.status) {
         ServiceRequestEntity.STATUS_OPEN -> Localization.Ui.text("status_open", language)
         ServiceRequestEntity.STATUS_QUOTED -> Localization.Ui.text("status_quoted", language)
@@ -185,9 +189,9 @@ private fun RequestRow(
                 if (request.syncState == ServiceRequestEntity.SYNCED) {
                     Spacer(Modifier.weight(1f))
                     if (isCraftsman) {
-                        craftsmanActions(request, language, onUpdateStatus, onRateCustomer)
+                        craftsmanActions(request, language, onUpdateStatus, onRateCustomer, alreadyRated)
                     } else {
-                        customerActions(request, language, onUpdateStatus, onRateCraftsman)
+                        customerActions(request, language, onUpdateStatus, onRateCraftsman, alreadyRated)
                     }
                 }
             }
@@ -200,7 +204,8 @@ private fun craftsmanActions(
     request: ServiceRequestEntity,
     language: AppLanguage,
     onUpdateStatus: (String, String) -> Unit,
-    onRateCustomer: (ServiceRequestEntity) -> Unit
+    onRateCustomer: (ServiceRequestEntity) -> Unit,
+    alreadyRated: Boolean
 ) {
     when (request.status) {
         ServiceRequestEntity.STATUS_OPEN -> {
@@ -241,8 +246,16 @@ private fun craftsmanActions(
             )
         }
         ServiceRequestEntity.STATUS_COMPLETED -> {
-            TextButton(onClick = { onRateCustomer(request) }, modifier = Modifier.testTag("rate_customer_button")) {
-                Text(Localization.Ui.text("rate_customer_action", language))
+            if (alreadyRated) {
+                Text(
+                    text = Localization.Ui.text("already_rated_label", language),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("already_rated_label")
+                )
+            } else {
+                TextButton(onClick = { onRateCustomer(request) }, modifier = Modifier.testTag("rate_customer_button")) {
+                    Text(Localization.Ui.text("rate_customer_action", language))
+                }
             }
         }
     }
@@ -253,7 +266,8 @@ private fun customerActions(
     request: ServiceRequestEntity,
     language: AppLanguage,
     onUpdateStatus: (String, String) -> Unit,
-    onRateCraftsman: (ServiceRequestEntity) -> Unit
+    onRateCraftsman: (ServiceRequestEntity) -> Unit,
+    alreadyRated: Boolean
 ) {
     when (request.status) {
         ServiceRequestEntity.STATUS_IN_PROGRESS -> {
@@ -265,8 +279,16 @@ private fun customerActions(
             }
         }
         ServiceRequestEntity.STATUS_COMPLETED -> {
-            TextButton(onClick = { onRateCraftsman(request) }, modifier = Modifier.testTag("rate_craftsman_button")) {
-                Text(Localization.Ui.text("rate_craftsman_action", language))
+            if (alreadyRated) {
+                Text(
+                    text = Localization.Ui.text("already_rated_label", language),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("already_rated_label")
+                )
+            } else {
+                TextButton(onClick = { onRateCraftsman(request) }, modifier = Modifier.testTag("rate_craftsman_button")) {
+                    Text(Localization.Ui.text("rate_craftsman_action", language))
+                }
             }
         }
     }

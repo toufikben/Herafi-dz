@@ -14,6 +14,13 @@ interface CustomerReviewDao {
     @Query("SELECT * FROM customer_reviews WHERE requestId = :requestId LIMIT 1")
     suspend fun findByRequest(requestId: String): CustomerReviewEntity?
 
+    /** True when this request already carries a customer review by [reviewerId]. */
+    @Query("SELECT COUNT(*) FROM customer_reviews WHERE requestId = :requestId AND reviewerId = :reviewerId")
+    suspend fun countForRequest(requestId: String, reviewerId: String): Int
+
+    @Query("SELECT requestId FROM customer_reviews WHERE reviewerId = :reviewerId")
+    fun reviewedRequestIds(reviewerId: String): Flow<List<String>>
+
     @Query("SELECT * FROM customer_reviews WHERE syncState IN ('pending', 'failed') ORDER BY timestamp ASC")
     suspend fun getPending(): List<CustomerReviewEntity>
 

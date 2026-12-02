@@ -123,6 +123,7 @@ fun HomeScreen(
     val showServiceRequestsDialog by viewModel.showServiceRequestsDialog.collectAsStateWithLifecycle()
     val showSettingsDialog by viewModel.showSettingsDialog.collectAsStateWithLifecycle()
     val serviceRequests by viewModel.serviceRequests.collectAsStateWithLifecycle()
+    val reviewedRequestIds by viewModel.reviewedRequestIds.collectAsStateWithLifecycle()
     val notificationMessage by viewModel.userNotification.collectAsStateWithLifecycle()
     val requestNotificationsEnabled by viewModel.requestNotificationsEnabled.collectAsStateWithLifecycle()
     val notificationIntervalSeconds by viewModel.notificationIntervalSeconds.collectAsStateWithLifecycle()
@@ -599,7 +600,8 @@ fun HomeScreen(
                             viewModel.updateServiceRequestStatus(remoteRequestId, newStatus)
                         },
                         onRateCraftsman = { request -> viewModel.openRatingForRequest(request) },
-                        onRateCustomer = { request -> viewModel.rateCustomerForRequest(request) }
+                        onRateCustomer = { request -> viewModel.rateCustomerForRequest(request) },
+                        reviewedRequestIds = reviewedRequestIds
                     )
                 }
                 if (showSettingsDialog) {

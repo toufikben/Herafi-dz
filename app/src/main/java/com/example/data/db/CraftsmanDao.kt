@@ -71,6 +71,13 @@ interface CraftsmanDao {
     @Query("SELECT * FROM reviews WHERE syncState IN ('pending', 'failed') ORDER BY timestamp ASC")
     suspend fun getPendingReviews(): List<ReviewEntity>
 
+    /** True when this request already carries a review by [reviewerId]. */
+    @Query("SELECT COUNT(*) FROM reviews WHERE requestId = :requestId AND reviewerId = :reviewerId")
+    suspend fun countForRequest(requestId: String, reviewerId: String): Int
+
+    @Query("SELECT COALESCE(requestId, '') FROM reviews WHERE reviewerId = :reviewerId AND requestId IS NOT NULL")
+    fun reviewedRequestIds(reviewerId: String): Flow<List<String>>
+
     // Bookmarks
     @Query("SELECT craftsmanId FROM bookmarks")
     fun getBookmarkIds(): Flow<List<String>>

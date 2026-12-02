@@ -564,6 +564,7 @@ object Localization {
                 "payment_reliability_label" -> when (lang) { AppLanguage.AR -> "الالتزام بالدفع"; AppLanguage.FR -> "Fiabilité du paiement"; AppLanguage.EN -> "Payment reliability" }
                 "respect_label" -> when (lang) { AppLanguage.AR -> "الاحترام وحسن التعامل"; AppLanguage.FR -> "Respect et savoir-vivre"; AppLanguage.EN -> "Respect and conduct" }
                 "review_saved_pending" -> when (lang) { AppLanguage.AR -> "تم حفظ تقييمك وسيُرسل عند عودة الشبكة"; AppLanguage.FR -> "Votre avis est enregistré et sera envoyé au retour du réseau"; AppLanguage.EN -> "Your review is saved and will be sent when the network returns" }
+                "already_rated_label" -> when (lang) { AppLanguage.AR -> "قيّمت هذا الطلب"; AppLanguage.FR -> "Demande déjà évaluée"; AppLanguage.EN -> "You already rated this request" }
                 "completion_confirmed_ok" -> when (lang) { AppLanguage.AR -> "تم تأكيد إنجاز العمل"; AppLanguage.FR -> "Travail confirmé terminé"; AppLanguage.EN -> "Completion confirmed" }
                 "worker_registered_ok" -> when (lang) { AppLanguage.AR -> "تم تسجيل الحرفي بنجاح وإضافته إلى الدليل!"; AppLanguage.FR -> "Artisan enregistré avec succès et ajouté au guide !"; AppLanguage.EN -> "Craftsman registered and added to the directory!" }
                 "new_notification_title" -> when (lang) { AppLanguage.AR -> "تحديثات طلبات الخدمة"; AppLanguage.FR -> "Mises à jour des demandes de service"; AppLanguage.EN -> "Service request updates" }
