@@ -423,9 +423,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             runCatching { repository.retryPendingReviews() }
             runCatching { repository.retryPendingCustomerReviews(database.customerReviewDao()) }
             val synced = serviceRequestRepository.syncPendingRequests()
-            serviceRequests.value = serviceRequestRepository.getForCurrentUser().first()
-            val result = serviceRequestRepository.refreshCurrentUserRequests()
-            serviceRequests.value = serviceRequestRepository.getForCurrentUser().first()
+            val savedUser = userRepository.getSavedUser()
+            val isCraftsman = savedUser?.userType.equals("CRAFTSMAN", ignoreCase = true)
+            // The manual refresh used to fetch the customer's requests even on a
+            // craftsman account, where that query returns nothing: pulling to
+            // refresh never picked up new work from the inbox.
+            val result = if (isCraftsman) {
+                serviceRequestRepository.refreshForCraftsmanDirect()
+                serviceRequests.value = serviceRequestRepository.getAssignedRequests()
+                Result.success(serviceRequests.value.size)
+            } else {
+                serviceRequestRepository.refreshCurrentUserRequests()
+            }
+            if (!isCraftsman) {
+                serviceRequests.value = serviceRequestRepository.getForCurrentUser().first()
+            }
             if (synced > 0) userNotification.value = Localization.Ui.text("synced_banner", language, "count" to synced.toString())
             if (result.isFailure && serviceRequests.value.any { it.syncState != ServiceRequestEntity.SYNCED }) {
                 userNotification.value = Localization.Ui.text("pending_local_banner", language)
