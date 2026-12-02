@@ -148,7 +148,13 @@ private fun RequestRow(
             if (images.isNotEmpty()) {
                 Spacer(Modifier.height(4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    images.take(3).forEach { url ->
+                    images.take(3).forEach { stored ->
+                        // Photos are private objects since 016; a stored path must
+                        // be resolved to the authenticated endpoint before loading.
+                        val url = com.example.data.remote.PhotoUrlResolver.resolve(
+                            stored,
+                            com.example.BuildConfig.SUPABASE_URL
+                        )
                         AsyncImage(
                             model = ImageRequest.Builder(LocalContext.current).data(url).crossfade(true).build(),
                             contentDescription = null,
