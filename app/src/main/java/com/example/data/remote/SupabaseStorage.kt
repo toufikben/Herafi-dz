@@ -86,7 +86,10 @@ class SupabaseStorage(context: Context) {
                 throw IllegalStateException("storage_upload_failed: ${it.code}")
             }
         }
-        return "$baseUrl/storage/v1/object/public/request-photos/$objectPath"
+        // The bucket is private since 016: a public URL would 400. The stored
+        // value is the object path, resolved to the authenticated endpoint when
+        // it is displayed (PhotoUrlResolver).
+        return objectPath
     }
 
     companion object {
