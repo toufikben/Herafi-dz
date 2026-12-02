@@ -1136,11 +1136,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Completed requests between the signed-in customer and the selected craftsman. */
     fun eligibleRequestsForRating(): List<com.example.data.db.ServiceRequestEntity> {
         val craftsman = selectedCraftsman.value ?: return emptyList()
-        val remoteCraftsmanId = craftsman.id.removePrefix("remote_")
-        return serviceRequests.value.filter { request ->
-            request.status == com.example.data.db.ServiceRequestEntity.STATUS_COMPLETED &&
-                (request.craftsmanId == craftsman.id || request.craftsmanId == remoteCraftsmanId)
-        }
+        // Requests already reviewed by this user are not offered again: the
+        // server keeps one review per request and would reject the second one.
+        return com.example.data.RatingEligibility.completedRequestsFor(
+            requests = serviceRequests.value,
+            craftsmanId = craftsman.id,
+            alreadyRated = reviewedRequestIds.value
+        )
     }
 
     fun registerWorker(
