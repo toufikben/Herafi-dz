@@ -81,10 +81,13 @@ begin
 
     -- Case 3: the 7-day fallback. A review on a request completed long ago is
     -- revealed by time alone and must count.
-    -- requests_updated_at would rewrite updated_at on the update, so it is
-    -- disabled for this case; the transaction is rolled back anyway.
+    -- 015 made the window start at completed_at, which nothing rewrites, so that
+    -- is the column to back-date. requests_updated_at would rewrite updated_at.
     alter table public.service_requests disable trigger requests_updated_at;
-    update public.service_requests set updated_at = now() - interval '8 days' where id = v_request2;
+    update public.service_requests
+       set updated_at = now() - interval '8 days',
+           completed_at = now() - interval '8 days'
+     where id = v_request2;
     alter table public.service_requests enable trigger requests_updated_at;
     insert into public.reviews (craftsman_id, reviewer_id, score_ten, comment, request_id)
     values (v_craftsman, v_customer, 6.0, 'revealed by time', v_request2);
