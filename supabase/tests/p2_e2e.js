@@ -156,6 +156,11 @@ const dump = () => results.forEach((r) => console.log(r.ok ? 'PASS' : 'FAIL', '|
   });
   check('E2E-09 customer reviews after completion', rev.status === 201, `${rev.status} ${JSON.stringify(rev.body).slice(0, 180)}`);
 
+  // The 24-hour correction window is real, but only while the review is still
+  // blind (022). Edit it now, before the craftsman posts his own verdict.
+  const updBlind = await rest(tcust, `reviews?request_id=eq.${req.id}&reviewer_id=eq.${ids.cust}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ comment: 'edited within 24h' }) });
+  check('E2E-09b blind review is editable within 24h', updBlind.status === 200 && (Array.isArray(updBlind.body) ? updBlind.body[0]?.comment === 'edited within 24h' : false), `${updBlind.status} ${JSON.stringify(updBlind.body).slice(0, 160)}`);
+
   const cRev = await rest(towner, 'customer_reviews', {
     method: 'POST',
     headers: { Prefer: 'return=representation' },
@@ -182,8 +187,11 @@ const dump = () => results.forEach((r) => console.log(r.ok ? 'PASS' : 'FAIL', '|
   });
   check('E2E-14 duplicate review on same request rejected', dup.status === 409, `${dup.status} ${JSON.stringify(dup.body).slice(0, 140)}`);
 
-  const upd = await rest(tcust, `reviews?request_id=eq.${req.id}&reviewer_id=eq.${ids.cust}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ comment: 'edited within 24h' }) });
-  check('E2E-15 review editable within 24h', upd.status === 200 && (Array.isArray(upd.body) ? upd.body[0]?.comment === 'edited within 24h' : false), `${upd.status} ${JSON.stringify(upd.body).slice(0, 160)}`);
+  // After the craftsman posts his own verdict the two are revealed together and
+  // both are frozen (022): the customer must not be able to rewrite what he
+  // already read.
+  const updRevealed = await rest(tcust, `reviews?request_id=eq.${req.id}&reviewer_id=eq.${ids.cust}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ score_ten: 1, comment: 'rewritten after reading his' }) });
+  check('E2E-15 revealed review is frozen', updRevealed.status === 200 && Array.isArray(updRevealed.body) && updRevealed.body.length === 0, `${updRevealed.status} rows=${Array.isArray(updRevealed.body) ? updRevealed.body.length : '?'}`);
 
   // The two parties must resolve each other's display name; the request list
   // showed a raw uuid when this policy was missing.
