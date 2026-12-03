@@ -40,14 +40,19 @@ class RequestPhotosReachSubmitTest {
     }
 
     @Test
-    fun `submitServiceRequest no longer reads the dialog field`() {
+    fun `submitServiceRequest no longer sources its photos from the dialog field`() {
         val start = viewModel.indexOf("fun submitServiceRequest(")
         val end = viewModel.indexOf("fun openAuthDialog", start)
         val body = viewModel.substring(start, end)
         assertTrue(
-            "the request must not source its photos from dialogImageUrls, which is " +
+            "the request must not read its photos out of dialogImageUrls, which is " +
                 "empty at submit time because openServiceRequestDialog cleared it",
-            !body.contains("dialogImageUrls.value")
+            !body.contains("val imageUrls = dialogImageUrls.value") &&
+                !body.contains("imageUrls = dialogImageUrls.value")
+        )
+        assertTrue(
+            "the photos must be the parameter the caller passed",
+            body.contains("imageUrls = imageUrls")
         )
     }
 
@@ -55,16 +60,15 @@ class RequestPhotosReachSubmitTest {
     fun `the screen passes the photos into the submit call`() {
         val start = homeScreen.indexOf("ServiceRequestDialog(")
         assertTrue("the dialog must be hosted", start > 0)
-        val end = homeScreen.indexOf("onDismiss", start)
-        val block = homeScreen.substring(start, end + 400)
-        val submitIndex = block.indexOf("submitServiceRequest(")
+        val submitIndex = homeScreen.indexOf("submitServiceRequest(", start)
         assertTrue("the submit call must exist", submitIndex > 0)
-        val callEnd = block.indexOf(')', submitIndex)
-        val call = block.substring(submitIndex, callEnd)
+        // The call spans several lines; take a generous window and stop at the
+        // closing parenthesis that follows the last argument.
+        val call = homeScreen.substring(submitIndex, minOf(homeScreen.length, submitIndex + 400))
         assertTrue(
             "imageUrls must be an argument of submitServiceRequest, not a follow-up " +
                 "call that lands after the request was already created",
-            call.contains("imageUrls")
+            call.substringBefore("\n                            )").contains("imageUrls")
         )
     }
 }

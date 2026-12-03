@@ -17,8 +17,10 @@ import java.util.concurrent.TimeUnit
 /**
  * Authenticated Supabase Storage client for request photos.
  * Uploads go to the `request-photos` bucket under a user-scoped prefix
- * (`{userId}/{requestId}/{file}.jpg`) so RLS policies keep each user
- * inside their own folder.
+ * (`{userId}/{requestId}/{file}.jpg`). The middle folder must be the id of the
+ * request the photo belongs to: the read policy (016) resolves it to a request
+ * to decide access, so a photo filed under any other id is visible to its
+ * uploader and to nobody else.
  *
  * Offline support: images that fail to upload (no network) are persisted
  * locally via [savePendingBytes] and later re-uploaded via
@@ -41,13 +43,9 @@ class SupabaseStorage(context: Context) {
     private fun objectPath(requestId: String, fileName: String): String =
         "${userId()}/$requestId/$fileName"
 
-    /** Synchronous upload of [bytes] belonging to [requestId]. Returns the public URL or throws. */
+    /** Synchronous upload of [bytes] belonging to [requestId]. Returns the object path or throws. */
     fun upload(bytes: ByteArray, fileName: String, requestId: String): String =
         uploadInternal(bytes.toRequestBody(JPEG_MEDIA), objectPath(requestId, fileName))
-
-    /** Overload without requestId kept for backwards compatibility. */
-    fun upload(bytes: ByteArray, fileName: String): String =
-        upload(bytes, fileName, UUID.randomUUID().toString())
 
     /**
      * Upload a locally persisted photo saved earlier by [savePendingBytes].

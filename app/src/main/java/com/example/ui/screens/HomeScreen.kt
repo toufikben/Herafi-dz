@@ -560,8 +560,9 @@ fun HomeScreen(
                         craftsman = selectedCraftsman!!,
                         language = language,
                         onDismiss = { viewModel.closeServiceRequestDialog() },
-                        onSubmit = { categoryKey, wilayaCode, commune, description, imageUrls ->
+                        onSubmit = { requestId, categoryKey, wilayaCode, commune, description, imageUrls ->
                             viewModel.submitServiceRequest(
+                                requestId,
                                 categoryKey,
                                 wilayaCode,
                                 commune,

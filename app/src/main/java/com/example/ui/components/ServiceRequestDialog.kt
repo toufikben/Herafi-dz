@@ -49,6 +49,7 @@ import com.example.data.db.CraftsmanEntity
 import com.example.data.model.AppLanguage
 import com.example.data.remote.SupabaseStorage
 import kotlinx.coroutines.Dispatchers
+import java.util.UUID
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.example.ui.Localization
@@ -61,7 +62,14 @@ fun ServiceRequestDialog(
     craftsman: CraftsmanEntity,
     language: AppLanguage,
     onDismiss: () -> Unit,
-    onSubmit: (categoryKey: String, wilayaCode: String, commune: String, description: String, imageUrls: List<String>) -> Unit
+    onSubmit: (
+        requestId: String,
+        categoryKey: String,
+        wilayaCode: String,
+        commune: String,
+        description: String,
+        imageUrls: List<String>
+    ) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -141,17 +149,24 @@ fun ServiceRequestDialog(
                 // persisted as a file instead of being inlined as Base64: the old
                 // placeholder carried the whole JPEG through image_urls, which put
                 // megabytes of base64 in the request row.
+                // One id for the whole request: the photo folder has to name the
+                // request, and the read policy (016) resolves that folder to a
+                // request to decide who may see the photo. Uploading under a
+                // random UUID meant the craftsman assigned the job could never
+                // open the photo -- the policy found no request with that id.
+                val requestId = UUID.randomUUID().toString()
                 val newUrls = withContext(Dispatchers.IO) {
                     pendingData.map { (bytes, fileName) ->
                         runCatching {
-                            storage.upload(bytes, fileName)
+                            storage.upload(bytes, fileName, requestId)
                         }.getOrElse {
                             SupabaseStorage.savePendingBytes(context, bytes, fileName).absolutePath
                         }
                     }
                 }
-                // Photo references are either a public URL or a local file path.
+                // Photo references are either an object path or a local file path.
                 onSubmit(
+                    requestId,
                     craftsman.categoryKey,
                     craftsman.wilayaCode.toString(),
                     commune.trim(),
@@ -162,6 +177,7 @@ fun ServiceRequestDialog(
                 uploadError = Localization.Ui.text("connection_lost_photos", language)
                 // Even without photos, a description-only request still works.
                 onSubmit(
+                    requestId,
                     craftsman.categoryKey,
                     craftsman.wilayaCode.toString(),
                     commune.trim(),
