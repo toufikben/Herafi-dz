@@ -6,9 +6,15 @@
 
 name: Build APK
 
+# Every branch gets the tests, not only branches whose pull request targets
+# `main`. Stacked pull requests (base = another feature branch) previously got
+# no checks at all: #24 was merged into #23's branch untested and broke the
+# Kotlin compilation, which #23's own run only discovered afterwards. A push
+# always runs the workflow file contained in that push, so this applies to the
+# branch being pushed immediately.
 on:
   push:
-    branches: [main]
+    branches: ['**']
   pull_request:
     branches: [main]
   workflow_dispatch:
