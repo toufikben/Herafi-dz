@@ -283,6 +283,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         initialValue = null
     )
 
+    /**
+     * The listing owned by the signed-in craftsman, for the profile editor.
+     *
+     * The editor used to open on a blank form with the wilaya hard-coded to 16,
+     * so a craftsman anywhere else who changed one field was silently moved to
+     * Algiers. It needs the existing row to start from — and it must be the
+     * live row, not a one-shot read, or the form would keep showing the values
+     * from before the last save.
+     */
+    val ownedCraftsman: StateFlow<CraftsmanEntity?> = combine(
+        allCraftsmen,
+        currentUser
+    ) { craftsmen, user ->
+        if (user != null && user.userType.equals("CRAFTSMAN", ignoreCase = true)) {
+            craftsmen.firstOrNull { it.ownerId == user.id }
+        } else {
+            null
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = null
+    )
+
     // Reviews for selected craftsman
     val selectedCraftsmanReviews: StateFlow<List<ReviewEntity>> = selectedCraftsmanId.flatMapLatest { id ->
         if (id == null) flowOf(emptyList()) else repository.getReviewsForCraftsman(id)
@@ -1048,71 +1072,71 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun updateCraftsmanField(field: String, value: String) {
-        if (field != "profile") return
-        val parts = value.split("|")
-        if (parts.size != 6) return
-        val uid = userRepository.getCurrentUserId() ?: return
-        val name = parts.getOrNull(0).orEmpty()
-        val phone = parts.getOrNull(1).orEmpty()
-        val wilaya = parts.getOrNull(2).orEmpty()
-        val commune = parts.getOrNull(3).orEmpty()
-        val rate = parts.getOrNull(4).orEmpty()
-        val description = parts.getOrNull(5).orEmpty()
+    /**
+     * Persist the craftsman profile editor's fields.
+     *
+     * The editor used to send a single `|`-joined string that was split here,
+     * with `if (parts.size != 6) return` for safety. A description containing a
+     * pipe produced seven parts, the whole edit was dropped, and the dialog had
+     * already displayed "Saved successfully". The dialog now hands over a typed
+     * value object, so there is no delimiter to collide with.
+     *
+     * The values replace the row rather than being merged with "blank means
+     * unchanged": the form opens on the current values, so an empty field is an
+     * intentional empty value and must be honoured — that is how a craftsman
+     * deletes an optional description.
+     */
+    fun saveCraftsmanProfile(edit: com.example.ui.components.CraftsmanProfileEdit) {
+        val uid = userRepository.getCurrentUserId()
+        if (uid == null) {
+            userNotification.value = Localization.Ui.text("login_required", language)
+            return
+        }
         viewModelScope.launch {
-            val local = repository.getCraftsmanByOwnerId(uid) ?: run {
-                val created = repository.registerNewCraftsman(
-                    ownerId = uid,
-                    name = name.ifBlank { currentUser.value?.fullName ?: Localization.Ui.text("craftsman_word", language) },
-                    categoryKey = "BUILDER",
-                    phone = phone,
-                    whatsapp = "",
-                    wilayaCode = wilaya.toIntOrNull()?.let(AlgeriaWilayas::normalizeCode) ?: 16,
-                    commune = commune,
-                    dailyRateDzd = rate.toIntOrNull()?.coerceIn(0, 10_000_000) ?: 0,
-                    yearsExperience = 0,
-                    description = description,
-                    skillsCsv = ""
-                )
-                if (created.isFailure) {
-                    // Missing name or phone: report it instead of cancelling the coroutine.
-                    userNotification.value = Localization.Ui.text("profile_incomplete", language)
-                    return@launch
-                }
-                created.getOrNull()
-            } ?: return@launch
-            val available = local.isAvailable
-            val newName = name.ifBlank { local.name }
-            val newPhone = phone.ifBlank { local.phone }
-            val newWilaya = wilaya.toIntOrNull()?.let(AlgeriaWilayas::normalizeCode) ?: local.wilayaCode
-            val newCommune = commune.ifBlank { local.commune }
-            val newRate = rate.toIntOrNull()?.coerceIn(0, 10_000_000) ?: local.dailyRateDzd
-            val newDescription = description.ifBlank { local.description }
+            val local = repository.getCraftsmanByOwnerId(uid)
+            if (local == null) {
+                // Nothing to edit yet: the craftsman must publish a listing
+                // first, and a new one requires a name and a phone.
+                userNotification.value = Localization.Ui.text("profile_incomplete", language)
+                return@launch
+            }
+
+            val newName = edit.name.trim()
+            val newPhone = edit.phone.trim()
+
+            // The column checks are the contract: the name is 2..120 characters
+            // and the phone is 8..30. Report it instead of writing a row the
+            // server will reject.
+            if (newName.length < 2 || newPhone.length < 8) {
+                userNotification.value = Localization.Ui.text("profile_incomplete", language)
+                return@launch
+            }
+
             repository.updateOwnedCraftsmanProfile(
                 id = local.id,
                 name = newName,
                 phone = newPhone,
-                wilayaCode = newWilaya,
-                commune = newCommune,
-                dailyRateDzd = newRate,
-                description = newDescription,
-                available = available
+                wilayaCode = AlgeriaWilayas.normalizeCode(edit.wilayaCode),
+                commune = edit.commune,
+                dailyRateDzd = edit.dailyRateDzd.coerceIn(0, 10_000_000),
+                description = edit.description,
+                available = local.isAvailable
             )
             val api = SupabaseApiProvider.create(userRepository.getSupabaseAccessToken())
             val body = com.example.data.remote.UpsertCraftsmanBody(
                 owner_id = uid,
                 name = newName,
                 category_key = local.categoryKey,
-                wilaya_code = newWilaya.toString(),
-                commune = newCommune,
+                wilaya_code = AlgeriaWilayas.normalizeCode(edit.wilayaCode).toString(),
+                commune = edit.commune,
                 phone = newPhone,
                 whatsapp = local.whatsapp.ifBlank { newPhone },
-                description = newDescription,
-                daily_rate_dzd = newRate,
+                description = edit.description,
+                daily_rate_dzd = edit.dailyRateDzd.coerceIn(0, 10_000_000),
                 years_experience = local.yearsExperience,
                 skills_csv = local.skillsCsv,
-                status = if (available) "published" else "pending",
-                is_available = available
+                status = if (local.isAvailable) "published" else "pending",
+                is_available = local.isAvailable
             )
             val syncResult = runCatching { api?.upsertOwnedCraftsman(profile = body) }
             if (syncResult.isFailure || syncResult.getOrNull() == null) {
