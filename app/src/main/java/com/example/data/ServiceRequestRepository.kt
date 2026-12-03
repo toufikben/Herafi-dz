@@ -1,9 +1,10 @@
-package com.example.data
+﻿package com.example.data
 
 import android.content.Context
 import com.example.data.db.ServiceRequestDao
 import com.example.data.db.ServiceRequestEntity
 import com.example.data.remote.CreateServiceRequestBody
+import com.example.data.remote.PhotoRef
 import com.example.data.remote.RemoteServiceRequest
 import com.example.data.remote.SupabaseApiProvider
 import com.example.data.remote.SupabaseStorage
@@ -364,12 +365,21 @@ class ServiceRequestRepository(
         }
 
         val localId = UUID.randomUUID().toString()
-        // The UI hands over public URLs for photos it already uploaded and the
+        // The UI hands over object paths for photos it already uploaded and the
         // absolute path of the local file for a photo whose upload failed. Both
-        // are stored as-is: URLs in imageUrls, paths in pendingPhotoPaths for the
-        // retry pass. The image bytes never travel through this list.
-        val uploadedUrls = imageUrls.filter { it.startsWith("http") }
-        val pendingPaths = imageUrls.filter { !it.startsWith("http") }.filter { it.isNotBlank() }
+        // are stored as-is: remote refs in imageUrls, local paths in
+        // pendingPhotoPaths for the retry pass. The image bytes never travel
+        // through this list.
+        //
+        // This used to test `startsWith("http")`. Since 016 the bucket is private
+        // and `storage.upload` returns an object path, which does not start with
+        // `http` â€” so every uploaded photo was filed as a pending local file, the
+        // row was created with an empty `image_urls`, and the retry pass then
+        // looked for a file at `{userId}/{requestId}/photo.jpg` that never
+        // existed. PhotoRef classifies by "is this a local resource", which is
+        // correct for both shapes.
+        val remoteRefs = imageUrls.filter { PhotoRef.isRemote(it) }
+        val pendingPaths = imageUrls.filter { !PhotoRef.isRemote(it) }.filter { it.isNotBlank() }
         val localRequest = ServiceRequestEntity(
             id = localId,
             clientRequestId = localId,
@@ -379,7 +389,7 @@ class ServiceRequestRepository(
             wilayaCode = wilayaCode.trim().take(10),
             commune = commune.trim().take(100),
             description = cleanDescription,
-            imageUrls = moshiStringList().toJson(uploadedUrls.take(MAX_PHOTOS)),
+            imageUrls = moshiStringList().toJson(remoteRefs.take(MAX_PHOTOS)),
             pendingPhotoPaths = moshiStringList().toJson(pendingPaths.take(MAX_PHOTOS)),
             status = ServiceRequestEntity.STATUS_OPEN,
             syncState = ServiceRequestEntity.SYNC_PENDING
@@ -399,7 +409,7 @@ class ServiceRequestRepository(
                         wilaya_code = localRequest.wilayaCode,
                         commune = localRequest.commune,
                         description = localRequest.description,
-                        image_urls = uploadedUrls.take(MAX_PHOTOS)
+                        image_urls = remoteRefs.take(MAX_PHOTOS)
                     )
                 ).firstOrNull() ?: error("empty_response")
             }.getOrElse {
