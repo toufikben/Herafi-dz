@@ -310,6 +310,7 @@ class ServiceRequestRepository(
                 val remote = runCatching {
                     api.createServiceRequest(
                         CreateServiceRequestBody(
+                            id = localRequest.id,
                             client_request_id = localRequest.clientRequestId,
                             customer_id = customerId,
                             craftsman_id = localRequest.craftsmanId.toRemoteCraftsmanId(),
@@ -350,6 +351,7 @@ class ServiceRequestRepository(
     }
 
     suspend fun createRequest(
+        requestId: String,
         craftsmanId: String?,
         categoryKey: String,
         wilayaCode: String,
@@ -364,7 +366,10 @@ class ServiceRequestRepository(
             return ServiceRequestResult.Error("description_invalid")
         }
 
-        val localId = UUID.randomUUID().toString()
+        // The dialog already uploaded the photos under this id, so the row must
+        // carry it: a server-generated id would leave the photos filed under a
+        // request that does not exist.
+        val localId = requestId
         // The UI hands over object paths for photos it already uploaded and the
         // absolute path of the local file for a photo whose upload failed. Both
         // are stored as-is: remote refs in imageUrls, local paths in
@@ -373,7 +378,7 @@ class ServiceRequestRepository(
         //
         // This used to test `startsWith("http")`. Since 016 the bucket is private
         // and `storage.upload` returns an object path, which does not start with
-        // `http` â€” so every uploaded photo was filed as a pending local file, the
+        // `http` - so every uploaded photo was filed as a pending local file, the
         // row was created with an empty `image_urls`, and the retry pass then
         // looked for a file at `{userId}/{requestId}/photo.jpg` that never
         // existed. PhotoRef classifies by "is this a local resource", which is
@@ -399,9 +404,10 @@ class ServiceRequestRepository(
         val api = SupabaseApiProvider.create(userRepository.getSupabaseAccessToken())
             ?: return ServiceRequestResult.SavedOffline(localRequest)
         return runCatching {
-                        val remote = runCatching {
+            val remote = runCatching {
                 api.createServiceRequest(
                     CreateServiceRequestBody(
+                        id = localRequest.id,
                         client_request_id = localRequest.clientRequestId,
                         customer_id = customerId,
                         craftsman_id = localRequest.craftsmanId.toRemoteCraftsmanId(),
