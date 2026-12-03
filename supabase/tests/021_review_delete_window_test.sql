@@ -51,8 +51,8 @@ begin
          category_key, wilaya_code, completed_at)
     values (v_req,  v_req,  v_cust, v_craft, 'First job, reviewed long ago', 'completed',
             'plumbing', '16', now() - interval '30 days'),
-           (v_req2, v_req2, v_cust, v_craft, 'Second job, reviewed just now', 'completed',
-            'plumbing', '16', now() - interval '10 days');
+           (v_req2, v_req2, v_cust, v_craft, 'Second job, reviewed while still blind', 'completed',
+            'plumbing', '16', now() - interval '1 hour');
 
     -- 1) A review written 30 days ago, i.e. far outside the edit window.
     set local role authenticated;
