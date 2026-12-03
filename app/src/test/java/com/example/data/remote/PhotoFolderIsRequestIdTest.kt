@@ -105,7 +105,12 @@ class PhotoFolderIsRequestIdTest {
         // 019 validates `{uploader}/{request}/{file}` by splitting on '/'. If the
         // client ever stopped emitting three segments the guard would stop
         // matching and photos would be silently refused.
-        val line = storageSource.lines().first { it.contains("$requestId") && it.contains("fileName") }
+        //
+        // The needle has to escape the `$` exactly like the source does, otherwise
+        // Kotlin tries to interpolate `requestId` here and the test file does not
+        // compile at all.
+        val line = storageSource.lines()
+            .first { it.contains("\$requestId") && it.contains("\$fileName") }
         assertEquals(
             "objectPath must emit exactly three segments, got: $line",
             2,
