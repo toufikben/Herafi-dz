@@ -465,9 +465,9 @@ object Localization {
                 "status_cancelled" -> when (lang) { AppLanguage.AR -> "ملغي"; AppLanguage.FR -> "Annulé"; AppLanguage.EN -> "Cancelled" }
                 "new_badge" -> when (lang) { AppLanguage.AR -> "جديد"; AppLanguage.FR -> "Nouveau"; AppLanguage.EN -> "New" }
                 "not_rated_yet" -> when (lang) { AppLanguage.AR -> "لم يقيّم بعد (كن أول من يقيّمه)"; AppLanguage.FR -> "Pas encore noté (soyez le premier !)"; AppLanguage.EN -> "Not rated yet (be the first to rate)" }
-                "review_count_word" -> when (lang) { AppLanguage.AR -> "تقييم"; AppLanguage.FR -> "avis"; AppLanguage.EN -> "reviews" }
+                // 024: the published count is the number of distinct customers.
+                "customer_count_word" -> when (lang) { AppLanguage.AR -> "عميل قيّم"; AppLanguage.FR -> "clients"; AppLanguage.EN -> "customers" }
                 "rate_button" -> when (lang) { AppLanguage.AR -> "قيّم"; AppLanguage.FR -> "Noter"; AppLanguage.EN -> "Rate" }
-                "rating_word" -> when (lang) { AppLanguage.AR -> "تقييم"; AppLanguage.FR -> "Avis"; AppLanguage.EN -> "Review" }
                 "request_service_button" -> when (lang) { AppLanguage.AR -> "طلب خدمة من هذا الحرفي"; AppLanguage.FR -> "Demander un service à cet artisan"; AppLanguage.EN -> "Request service from this craftsman" }
                 "about_header" -> when (lang) { AppLanguage.AR -> "عن الحرفي والخدمات"; AppLanguage.FR -> "À propos de l'artisan et des services"; AppLanguage.EN -> "About the craftsman & services" }
                 "daily_rate_header" -> when (lang) { AppLanguage.AR -> "الأجر اليومي"; AppLanguage.FR -> "Tarif journalier"; AppLanguage.EN -> "Daily rate" }

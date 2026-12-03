@@ -263,8 +263,11 @@ fun CraftsmanDetailSheet(
                                     )
                                 }
                                 Text(
+                                    // Since 024 the count is the number of customers, not rows:
+                                    // the label must say so, or "1 review" next to a craftsman
+                                    // with ten verdicts from one person would be a lie.
                                     text = "${Localization.scoreRatingText(language, craftsman.ratingScore)} • (${craftsman.ratingCount} ${
-                                        if (language == AppLanguage.AR) Localization.Ui.text("review_count_word", language) else "reviews"
+                                        Localization.Ui.text("customer_count_word", language)
                                     })",
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.SemiBold

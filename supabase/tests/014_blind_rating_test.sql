@@ -95,7 +95,11 @@ begin
     select rating_count, rating_score into v_count, v_score
     from public.craftsmen where id = v_craftsman;
 
-    if v_count <> 2 or v_score <> 4.0 then
+    -- 024 counts customers, not rows: this is the same customer's second
+    -- revealed verdict, so the count stays 1 and the score becomes the mean of
+    -- his two verdicts (2.0 and 6.0 -> 4.0). The move from 2.0 to 4.0 is what
+    -- proves the time-revealed row was counted.
+    if v_count <> 1 or v_score <> 4.0 then
         raise exception 'FAIL case 3: a time-revealed review was not counted (count=%, score=%)', v_count, v_score;
     end if;
     raise notice 'PASS case 3: a review revealed by the 7-day rule counts';
