@@ -55,14 +55,18 @@ begin
 
     -- Case 2: a request stuck in progress for eight days is completed by the
     -- fallback. updated_at is back-dated with the trigger off, which is the only
-    -- way to simulate a row that has not been touched.
+    -- way to simulate a row that has not been touched. Since 023 the fallback
+    -- measures in_progress_at, so that is the clock to back-date.
     insert into public.service_requests
         (id, client_request_id, customer_id, craftsman_id, category_key, wilaya_code, commune, description, status)
     values
         (v_request, gen_random_uuid(), v_customer, v_craftsman, 'plumbing', '16', 'Alger', 'fuite au grenier', 'in_progress');
 
     alter table public.service_requests disable trigger requests_updated_at;
-    update public.service_requests set updated_at = now() - interval '8 days' where id = v_request;
+    update public.service_requests
+       set updated_at = now() - interval '8 days',
+           in_progress_at = now() - interval '8 days'
+     where id = v_request;
     alter table public.service_requests enable trigger requests_updated_at;
 
     v_count := public.auto_complete_stale_requests();
