@@ -90,20 +90,33 @@ class ServiceRequestRepository(
         val api = SupabaseApiProvider.create(userRepository.getSupabaseAccessToken())
             ?: return Result.failure(IllegalStateException("not_configured"))
         return runCatching {
-            val remoteRequests = api.getServiceRequestsForCraftsman(ownerFilter = "eq.$ownerId")
-            // The craftsman inbox must name the customer he is about to work for.
-            // This is the path the live update loop actually uses, so without the
-            // lookup every incoming request stayed anonymous.
-            val customerNames = fetchCustomerDisplayNames(
-                api,
-                remoteRequests.mapNotNull { it.customer_id.takeIf { id -> id.isNotBlank() } }.distinct()
+            val remoteRequests = mutableListOf<com.example.data.remote.RemoteServiceRequest>()
+            com.example.data.remote.Pagination.walk(
+                fetch = { limit, offset ->
+                    api.getServiceRequestsForCraftsman(
+                        ownerFilter = "eq.$ownerId",
+                        limit = limit,
+                        offset = offset
+                    )
+                },
+                onPage = { remoteRequests += it },
+                onComplete = {
+                    // The inbox must name the customer he is about to work for.
+                    // This is the path the live update loop actually uses, so
+                    // without the lookup every incoming request stayed anonymous.
+                    val customerNames = fetchCustomerDisplayNames(
+                        api,
+                        remoteRequests.mapNotNull { it.customer_id.takeIf { id -> id.isNotBlank() } }.distinct()
+                    )
+                    // Only the craftsman-side rows are replaced. Deleting every
+                    // remote row wiped the user's own customer requests on the
+                    // same device. Pruning happens here, once every page was read.
+                    dao.deleteOtherCustomersRemoteRequests(ownerId)
+                    dao.insertAll(remoteRequests.map { remote ->
+                        remote.toCraftsmanEntity(remote.craftsman_name, customerNames[remote.customer_id])
+                    })
+                }
             )
-            // Only the craftsman-side rows are replaced. Deleting every remote row
-            // wiped the user's own customer requests on the same device.
-            dao.deleteOtherCustomersRemoteRequests(ownerId)
-            dao.insertAll(remoteRequests.map { remote ->
-                remote.toCraftsmanEntity(remote.craftsman_name, customerNames[remote.customer_id])
-            })
             // Requests assigned to any craftsman profile this user owns are managed
             // by this user, so surface them as own requests in the local list.
             remoteRequests.forEach { remote ->
@@ -141,20 +154,32 @@ class ServiceRequestRepository(
                 select = "id",
                 limit = 1
             ).firstOrNull() ?: return@runCatching 0
-            val remoteRequests = api.getServiceRequestsForCraftsman(ownerFilter = "eq.$ownerId")
-            // The craftsman inbox must name the customer he is about to work for.
-            // Nothing used to fill customerDisplayName on this path, so every
-            // incoming request showed no name at all.
-            val customerNames = fetchCustomerDisplayNames(
-                api,
-                remoteRequests.mapNotNull { it.customer_id.takeIf { id -> id.isNotBlank() } }.distinct()
+            val remoteRequests = mutableListOf<com.example.data.remote.RemoteServiceRequest>()
+            com.example.data.remote.Pagination.walk(
+                fetch = { limit, offset ->
+                    api.getServiceRequestsForCraftsman(
+                        ownerFilter = "eq.$ownerId",
+                        limit = limit,
+                        offset = offset
+                    )
+                },
+                onPage = { remoteRequests += it },
+                onComplete = {
+                    // The craftsman inbox must name the customer he is about to
+                    // work for. Nothing used to fill customerDisplayName on this
+                    // path, so every incoming request showed no name at all.
+                    val customerNames = fetchCustomerDisplayNames(
+                        api,
+                        remoteRequests.mapNotNull { it.customer_id.takeIf { id -> id.isNotBlank() } }.distinct()
+                    )
+                    // Same scope as refreshForCraftsmanDirect: replace only the rows
+                    // that belong to other customers, never the user's own orders.
+                    dao.deleteOtherCustomersRemoteRequests(ownerId)
+                    dao.insertAll(remoteRequests.map { remote ->
+                        remote.toCraftsmanEntity(remote.craftsman_name, customerNames[remote.customer_id])
+                    })
+                }
             )
-            // Same scope as refreshForCraftsmanDirect: replace only the rows that
-            // belong to other customers, never the user's own orders.
-            dao.deleteOtherCustomersRemoteRequests(ownerId)
-            dao.insertAll(remoteRequests.map { remote ->
-                remote.toCraftsmanEntity(remote.craftsman_name, customerNames[remote.customer_id])
-            })
             remoteRequests.size
         }
     }
@@ -238,7 +263,17 @@ class ServiceRequestRepository(
             ?: return Result.failure(IllegalStateException("not_configured"))
 
         return runCatching {
-            val remoteRequests = api.getServiceRequestsForCustomer(customerId)
+            val remoteRequests = mutableListOf<com.example.data.remote.RemoteServiceRequest>()
+            com.example.data.remote.Pagination.walk(
+                fetch = { limit, offset ->
+                    api.getServiceRequestsForCustomer(
+                        customerId = customerId,
+                        limit = limit,
+                        offset = offset
+                    )
+                },
+                onPage = { remoteRequests += it }
+            )
             val customerNames = fetchCustomerDisplayNames(api, remoteRequests.mapNotNull { it.customer_id.takeIf { it.isNotBlank() } }.distinct())
             dao.insertAll(remoteRequests.map { remote -> remote.toEntity(customerId, dao, customerNames[remote.customer_id]) })
             remoteRequests.size

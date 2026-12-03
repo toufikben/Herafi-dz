@@ -28,7 +28,9 @@ interface SupabaseApi {
     suspend fun getPublishedCraftsmen(
         @Query("status") status: String = "eq.published",
         @Query("select") select: String = "*",
-        @Query("order") order: String = "rating_score.desc"
+        @Query("order") order: String = "rating_score.desc,id.asc",
+        @Query("limit") limit: Int = 1000,
+        @Query("offset") offset: Int = 0
     ): List<RemoteCraftsman>
 
     @POST("rest/v1/reviews")
@@ -42,7 +44,9 @@ interface SupabaseApi {
     suspend fun getReviewsForCraftsman(
         @Query("craftsman_id") craftsmanId: String,
         @Query("select") select: String = "*",
-        @Query("order") order: String = "created_at.desc"
+        @Query("order") order: String = "created_at.desc,id.asc",
+        @Query("limit") limit: Int = 1000,
+        @Query("offset") offset: Int = 0
     ): List<RemoteReview>
 
     @POST("rest/v1/customer_reviews")
@@ -56,7 +60,9 @@ interface SupabaseApi {
     suspend fun getCustomerReviewsForCraftsman(
         @Query("craftsman_id") craftsmanId: String,
         @Query("select") select: String = "*",
-        @Query("order") order: String = "created_at.desc"
+        @Query("order") order: String = "created_at.desc,id.asc",
+        @Query("limit") limit: Int = 1000,
+        @Query("offset") offset: Int = 0
     ): List<RemoteCustomerReview>
 
     @GET("rest/v1/craftsmen")
@@ -92,7 +98,9 @@ interface SupabaseApi {
     suspend fun getServiceRequestsForCraftsman(
         @Query("craftsmen.owner_id") ownerFilter: String,
         @Query("select") select: String = "*,craftsmen!inner(id,name,phone,category_key,wilaya_code,commune,rating_score)",
-        @Query("order") order: String = "created_at.desc"
+        @Query("order") order: String = "created_at.desc,id.asc",
+        @Query("limit") limit: Int = 1000,
+        @Query("offset") offset: Int = 0
     ): List<RemoteServiceRequest>
 
     @GET("rest/v1/profiles")
@@ -107,7 +115,9 @@ interface SupabaseApi {
     suspend fun getServiceRequestsForCustomer(
         @Query("customer_id") customerId: String,
         @Query("select") select: String = "*",
-        @Query("order") order: String = "created_at.desc"
+        @Query("order") order: String = "created_at.desc,id.asc",
+        @Query("limit") limit: Int = 1000,
+        @Query("offset") offset: Int = 0
     ): List<RemoteServiceRequest>
 
     @POST("rest/v1/service_requests")

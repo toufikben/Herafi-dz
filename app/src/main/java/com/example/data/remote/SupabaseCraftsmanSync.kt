@@ -19,17 +19,31 @@ sealed interface SyncResult {
 class SupabaseCraftsmanSync(
     private val dao: CraftsmanDao,
     private val api: SupabaseApi?
-) {
-    suspend fun refreshPublishedCraftsmen(): SyncResult {
+) {    suspend fun refreshPublishedCraftsmen(): SyncResult {
         val supabaseApi = api ?: return SyncResult.NotConfigured
         return runCatching {
-            val remote = supabaseApi.getPublishedCraftsmen()
-            val localRows = remote.map { it.toLocalEntity() }
-            dao.insertCraftsmen(localRows)
-            // Server is authoritative: any previously published row that is no longer in
-            // the response (suspended, deleted, unpublished) must disappear locally too.
-            dao.deleteRemoteCraftsmenNotIn(localRows.map { it.id })
-            SyncResult.Success(remote.size)
+            // PostgREST caps a response at its configured limit, so a single
+            // request only ever sees the first page. Treating that page as the
+            // whole catalogue made the prune below delete every craftsman past
+            // it -- on startup and again every 60 seconds -- so a catalogue that
+            // grew past one page silently shrank back on the device.
+            val all = mutableListOf<RemoteCraftsman>()
+            Pagination.walk(
+                fetch = { limit, offset ->
+                    supabaseApi.getPublishedCraftsmen(limit = limit, offset = offset)
+                },
+                onPage = { page ->
+                    val localRows = page.map { it.toLocalEntity() }
+                    all += page
+                    dao.insertCraftsmen(localRows)
+                },
+                onComplete = {
+                    // Only once every page was read: a partial walk means the rows
+                    // we did not see are unknown, not gone.
+                    dao.deleteRemoteCraftsmenNotIn(all.map { it.id })
+                }
+            )
+            SyncResult.Success(all.size)
         }.getOrElse { error ->
             error.toSyncFailure("Supabase request failed")
         }
@@ -91,7 +105,15 @@ class SupabaseCraftsmanSync(
         val supabaseApi = api ?: return SyncResult.NotConfigured
         val remoteId = craftsmanId.removePrefix("remote_")
         return runCatching {
-            val reviews = supabaseApi.getReviewsForCraftsman(remoteId)
+            // A craftsman with a long history has more reviews than one page; a
+            // single fetch would show only the newest and hide the rest.
+            val reviews = mutableListOf<RemoteReview>()
+            Pagination.walk(
+                fetch = { limit, offset ->
+                    supabaseApi.getReviewsForCraftsman(remoteId, limit = limit, offset = offset)
+                },
+                onPage = { reviews += it }
+            )
             reviews.forEach { review ->
                 val localId = "remote_${review.id}"
                 // Preserve the server's creation time; falling back to "now" on every sync
