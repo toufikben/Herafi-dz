@@ -646,16 +646,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun submitServiceRequest(
+        requestId: String,
         categoryKey: String,
         wilayaCode: String,
         commune: String,
-        description: String
+        description: String,
+        imageUrls: List<String>
     ) {
         val craftsmanId = selectedCraftsmanId.value ?: return
-        val imageUrls = dialogImageUrls.value
+        // Photos arrive with the call, not from a mutable field: the screen used to
+        // submit first and set `dialogImageUrls` on the next line, so the value
+        // read here was always the empty list installed by
+        // openServiceRequestDialog() and every request was created without photos.
+        //
+        // requestId comes from the dialog too: the photos were uploaded under that
+        // id, and the row has to carry it or the server picks its own and the
+        // photo folder stops resolving to this request.
         dialogImageUrls.value = emptyList()
         viewModelScope.launch {
             when (val result = serviceRequestRepository.createRequest(
+                requestId = requestId,
                 craftsmanId = craftsmanId,
                 categoryKey = categoryKey,
                 wilayaCode = wilayaCode,
