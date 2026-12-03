@@ -134,9 +134,16 @@ fun ServiceRequestDialog(
             error = true
             return
         }
+        // One id for the whole request: the photo folder has to name the
+        // request, and the read policy (016) resolves that folder to a request
+        // to decide who may see the photo. It is created before the try block,
+        // because the offline path below (upload failed, request still
+        // submitted) reports the same id. Declaring it inside the try left the
+        // catch branch without a value to send.
         scope.launch {
             uploading = true
             uploadError = null
+            val requestId = UUID.randomUUID().toString()
             try {
                 // Upload each photo individually: succeeded URLs go into the
                 // request immediately; bytes that failed (offline, timeout, ...)
@@ -149,12 +156,6 @@ fun ServiceRequestDialog(
                 // persisted as a file instead of being inlined as Base64: the old
                 // placeholder carried the whole JPEG through image_urls, which put
                 // megabytes of base64 in the request row.
-                // One id for the whole request: the photo folder has to name the
-                // request, and the read policy (016) resolves that folder to a
-                // request to decide who may see the photo. Uploading under a
-                // random UUID meant the craftsman assigned the job could never
-                // open the photo -- the policy found no request with that id.
-                val requestId = UUID.randomUUID().toString()
                 val newUrls = withContext(Dispatchers.IO) {
                     pendingData.map { (bytes, fileName) ->
                         runCatching {
