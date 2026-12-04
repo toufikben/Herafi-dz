@@ -13,8 +13,6 @@ import com.squareup.moshi.Types
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.flow.Flow
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Locale
 import java.util.UUID
 
 sealed interface ServiceRequestResult {
@@ -456,9 +454,6 @@ class ServiceRequestRepository(
             }
         }
 
-    private fun parseTimestamp(value: String?): Long? = value?.let {
-        runCatching {
-            SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US).parse(it)?.time
-        }.getOrNull()
-    }
+    private fun parseTimestamp(value: String?): Long? =
+        com.example.data.remote.IsoTimestamp.parse(value)
 }

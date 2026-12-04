@@ -149,24 +149,8 @@ class SupabaseCraftsmanSync(
 }
 
 /** Parses the ISO-8601 timestamps Supabase returns, with or without milliseconds. */
-internal fun parseIsoTimestamp(value: String?): Long? {
-    if (value.isNullOrBlank()) return null
-    val patterns = listOf(
-        "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
-        "yyyy-MM-dd'T'HH:mm:ssXXX",
-        "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
-        "yyyy-MM-dd'T'HH:mm:ss'Z'"
-    )
-    for (pattern in patterns) {
-        val parsed = runCatching {
-            java.text.SimpleDateFormat(pattern, java.util.Locale.US).apply {
-                timeZone = java.util.TimeZone.getTimeZone("UTC")
-            }.parse(value)?.time
-        }.getOrNull()
-        if (parsed != null) return parsed
-    }
-    return null
-}
+internal fun parseIsoTimestamp(value: String?): Long? =
+    com.example.data.remote.IsoTimestamp.parse(value)
 
 /**
  * Label shown when the server has no display name yet. It is derived from the reviewer id
