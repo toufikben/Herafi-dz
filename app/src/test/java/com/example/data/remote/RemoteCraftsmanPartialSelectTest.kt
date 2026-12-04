@@ -11,22 +11,12 @@ import org.junit.Test
  * PostgREST returns exactly the columns a `select` asks for, so every DTO that is
  * ever fetched with a partial `select` must decode without the rest.
  *
- * `getCraftsmanForOwner()` is called with `select = "id"` from two places, and the
- * caller only reads `.id`:
- *
- *   - `getAssignedRequests()` builds the craftsman inbox from the ids of the
- *     profiles this user owns;
- *   - `refreshForCraftsman()` only needs to know that a profile exists.
- *
- * `RemoteCraftsman` declared seventeen non-null fields with no defaults. Moshi
- * treats a constructor parameter without a default as required (nullable or not),
- * so decoding `[{"id": "..."}]` threw `Required value 'owner_id' missing`.
- *
- * Both call sites wrap the call in `runCatching { ... }.getOrDefault(emptyList())`,
- * so nothing crashed and nothing was logged: `getAssignedRequests()` returned an
- * empty list, and `serviceRequests.value` was set to that empty list right after
- * the refresh had just written the rows into Room. A craftsman's request list was
- * empty no matter how many requests he had.
+ * `getCraftsmanForOwner()` is called with `select = "id"` and only `.id` is read.
+ * `RemoteCraftsman` declared seventeen non-null fields with no defaults, and
+ * Moshi treats a constructor parameter without a default as required, so decoding
+ * `[{"id": "..."}]` threw `Required value 'owner_id' missing`. The call site wraps
+ * it in `runCatching { ... }`, so nothing crashed and nothing was logged: the
+ * fetch simply produced an empty list.
  *
  * This decodes the real one-column payload. It is the shape that has to survive.
  */
