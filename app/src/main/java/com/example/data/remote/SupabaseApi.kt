@@ -1,6 +1,7 @@
 package com.example.data.remote
 
 import com.example.BuildConfig
+import com.squareup.moshi.Json
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.JsonClass
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
@@ -114,7 +115,11 @@ interface SupabaseApi {
     @Headers("Accept-Profile: public")
     suspend fun getServiceRequestsForCustomer(
         @Query("customer_id") customerId: String,
-        @Query("select") select: String = "*",
+        // The customer has to see who he asked. `craftsmen` is a LEFT join here:
+        // a request may legitimately have no craftsman yet, and an inner join
+        // would drop it from the list entirely.
+        @Query("select") select: String =
+            "*,craftsmen(id,name,phone,category_key,wilaya_code,commune,rating_score)",
         @Query("order") order: String = "created_at.desc,id.asc",
         @Query("limit") limit: Int = 1000,
         @Query("offset") offset: Int = 0
@@ -190,24 +195,35 @@ data class UpdateServiceRequestStatusBody(
     val status: String
 )
 
+/**
+ * A row from `public.craftsmen`.
+ *
+ * Every field carries a default, because the table is fetched with partial
+ * `select`s: `getCraftsmanForOwner()` is called with `select = "id"` from
+ * `getAssignedRequests()` and `refreshForCraftsman()`, and both callers only read
+ * `id`. Moshi treats a constructor parameter without a default as required, so
+ * the seventeen strictly-typed fields here made decoding `[{"id": "..."}]` throw
+ * `Required value 'owner_id' missing`. Both call sites swallow the exception, so
+ * a craftsman's inbox was silently always empty.
+ */
 @JsonClass(generateAdapter = true)
 data class RemoteCraftsman(
     val id: String,
-    val owner_id: String?,
-    val name: String,
-    val category_key: String,
-    val wilaya_code: String,
-    val commune: String,
-    val phone: String,
-    val whatsapp: String?,
-    val description: String,
-    val daily_rate_dzd: Int?,
-    val years_experience: Int,
-    val skills_csv: String,
-    val is_verified: Boolean,
-    val status: String,
-    val rating_score: Double,
-    val rating_count: Int,
+    val owner_id: String? = null,
+    val name: String = "",
+    val category_key: String = "BUILDER",
+    val wilaya_code: String = "0",
+    val commune: String = "",
+    val phone: String = "",
+    val whatsapp: String? = null,
+    val description: String = "",
+    val daily_rate_dzd: Int? = null,
+    val years_experience: Int = 0,
+    val skills_csv: String = "",
+    val is_verified: Boolean = false,
+    val status: String = "pending",
+    val rating_score: Double = 0.0,
+    val rating_count: Int = 0,
     val is_available: Boolean = true
 )
 
@@ -268,12 +284,22 @@ data class UpsertProfileBody(
     val role: String = "customer"
 )
 
+/**
+ * A row from `public.profiles`.
+ *
+ * Both fields a partial `select` can leave out carry defaults. PostgREST returns
+ * exactly the columns asked for, and the customer-name lookup asks for
+ * `id,display_name` only: with `role` (and a nullable `display_name`) declared as
+ * required, Moshi threw `Required value 'role' missing` on every row and the
+ * lookup's `getOrDefault(emptyMap())` swallowed it — every incoming request
+ * stayed anonymous and nothing in the logs said why.
+ */
 @JsonClass(generateAdapter = true)
 data class RemoteProfile(
     val id: String,
-    val display_name: String,
+    val display_name: String? = null,
     val phone: String? = null,
-    val role: String
+    val role: String = "customer"
 )
 
 @JsonClass(generateAdapter = true)
@@ -295,7 +321,7 @@ data class RemoteServiceRequest(
     val id: String,
     val client_request_id: String? = null,
     val customer_id: String,
-    val craftsman_id: String?,
+    val craftsman_id: String? = null,
     val category_key: String,
     val wilaya_code: String,
     val commune: String,
@@ -304,19 +330,26 @@ data class RemoteServiceRequest(
     val created_at: String? = null,
     val updated_at: String? = null,
     val image_urls: List<String>? = null,
-    val craftsmanPayload: EmbeddedCraftsman? = null,
+    /**
+     * The joined craftsman row. PostgREST names an embedded resource after the
+     * table it comes from, so the key is `craftsmen`; without this `@Json` name
+     * Moshi looked for `craftsmanPayload`, never found it, and every request
+     * arrived with no craftsman attached.
+     */
+    @Json(name = "craftsmen") val craftsmanPayload: EmbeddedCraftsman? = null,
+    /** Present only on queries that alias the column; not a real table column. */
     val craftsman_name: String? = null
 )
 
 @JsonClass(generateAdapter = true)
 data class EmbeddedCraftsman(
     val id: String,
-    val name: String,
-    val phone: String,
-    val category_key: String,
-    val wilaya_code: String,
-    val commune: String,
-    val rating_score: Double
+    val name: String = "",
+    val phone: String = "",
+    val category_key: String = "BUILDER",
+    val wilaya_code: String = "0",
+    val commune: String = "",
+    val rating_score: Double = 0.0
 )
 
 /**

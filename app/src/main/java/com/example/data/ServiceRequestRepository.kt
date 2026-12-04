@@ -223,6 +223,11 @@ class ServiceRequestRepository(
         customerDisplayName: String? = null
     ): ServiceRequestEntity {
         val existing = dao.findByRemoteId(id)
+        // A customer sees the request he sent. The craftsman he asked is part of
+        // that: without the embedded row the list showed a category, a location
+        // and a description, and nothing said who was asked. The craftsman path
+        // already read the join; this one never did.
+        val craft = craftsmanPayload
         return ServiceRequestEntity(
             id = existing?.id ?: "remote_$id",
             clientRequestId = existing?.clientRequestId ?: client_request_id ?: id,
@@ -240,6 +245,11 @@ class ServiceRequestRepository(
             createdAt = parseTimestamp(created_at) ?: existing?.createdAt ?: System.currentTimeMillis(),
             updatedAt = parseTimestamp(updated_at) ?: existing?.updatedAt ?: System.currentTimeMillis(),
             customerDisplayName = customerDisplayName,
+            craftsmanName = craft?.name,
+            craftsmanPhone = craft?.phone,
+            craftsmanRating = craft?.rating_score ?: 0.0,
+            craftsmanCategory = craft?.category_key,
+            craftsmanWilaya = craft?.wilaya_code,
             isMine = true
         )
     }
