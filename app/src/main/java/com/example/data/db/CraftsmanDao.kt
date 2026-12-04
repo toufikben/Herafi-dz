@@ -68,6 +68,20 @@ interface CraftsmanDao {
     @Query("UPDATE reviews SET syncState = :syncState WHERE id = :id")
     suspend fun markReviewSyncState(id: String, syncState: String)
 
+    /**
+     * Drops the local copy of a review that has since been read back from the
+     * server.
+     *
+     * `submitReview()` stores the row under a bare uuid and uploads it with that
+     * same id, so the server row carries the identical uuid. The pull path keys
+     * everything by `remote_<uuid>`, so the two never met and the same review
+     * was displayed twice: once from the local row and once from the fetched
+     * one. The server's copy is authoritative (it has the real `created_at` and
+     * the server-granted `is_verified`), so the local row goes.
+     */
+    @Query("DELETE FROM reviews WHERE id = :id")
+    suspend fun deleteReviewById(id: String)
+
     @Query("SELECT * FROM reviews WHERE syncState IN ('pending', 'failed') ORDER BY timestamp ASC")
     suspend fun getPendingReviews(): List<ReviewEntity>
 

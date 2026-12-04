@@ -126,6 +126,13 @@ class SupabaseCraftsmanSync(
             )
             reviews.forEach { review ->
                 val localId = "remote_${review.id}"
+                // The same review may already be here under the bare uuid that
+                // `submitReview()` used: it uploads the row with that id, so the
+                // server returns the identical uuid and the two keys never met.
+                // Without this the review was shown twice — once from the local
+                // row and once from the fetched one. The server copy is
+                // authoritative (real created_at, server-granted is_verified).
+                dao.deleteReviewById(review.id)
                 // Preserve the server's creation time; falling back to "now" on every sync
                 // made every review look brand new and destroyed the ordering.
                 val created = parseIsoTimestamp(review.created_at) ?: System.currentTimeMillis()
