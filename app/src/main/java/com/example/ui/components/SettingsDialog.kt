@@ -437,8 +437,8 @@ private fun CraftsmanSection(
                 expanded = wilayaExpanded,
                 onDismissRequest = { wilayaExpanded = false }
             ) {
-                // Driven by the list, not by a range literal: the list holds 69
-                // wilayas and a hard-coded (1..58) silently hid eleven of them.
+                // Driven by the list itself: the list holds 69 wilayas, and an
+                // old hard-coded range of 1..58 silently hid eleven of them.
                 AlgeriaWilayas.list.forEach { wilaya ->
                     DropdownMenuItem(
                         text = { Text(AlgeriaWilayas.getNameForLanguage(wilaya, language)) },

@@ -165,8 +165,8 @@ class CraftsmanProfileEditTest {
             ?: error("cannot locate SettingsDialog.kt from ${java.io.File(".").absolutePath}")
         val source = picker.readText()
         assertFalse(
-            "a hard-coded (1..58) hides every wilaya above 58",
-            source.contains("(1..58)")
+            "a hard-coded range of 1..58 hides every wilaya above 58",
+            Regex("""\(\s*1\s*\.\.\s*58\s*\)""").containsMatchIn(source)
         )
         assertTrue(
             "the picker must iterate the wilaya list itself",
