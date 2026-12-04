@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [CraftsmanEntity::class, ReviewEntity::class, BookmarkEntity::class, UserEntity::class, ServiceRequestEntity::class, CustomerReviewEntity::class],
-    version = 13,
+    version = 14,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -157,6 +157,41 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Room validates the schema on every open and compares the indices
+                // of a table by name. A database created by Room for a v13 fresh
+                // install carries the generated name
+                // `index_service_requests_customerId_clientRequestId`, while the
+                // names the entity now declares (and the ones the older migrations
+                // create) are the explicit ones. Without this migration every
+                // existing install fails to open with
+                // "Migration didn't properly handle: service_requests".
+                db.execSQL(
+                    "DROP INDEX IF EXISTS index_service_requests_customerId_clientRequestId"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS service_requests_customer_idx " +
+                        "ON service_requests(customerId, createdAt)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS service_requests_craftsman_idx " +
+                        "ON service_requests(craftsmanId, createdAt)"
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS service_requests_client_request_idx " +
+                        "ON service_requests(customerId, clientRequestId)"
+                )
+                // customer_reviews: the generated name and the migration name agree,
+                // but recreate defensively so the set matches exactly on both paths.
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS " +
+                        "index_customer_reviews_requestId_reviewerId " +
+                        "ON customer_reviews(requestId, reviewerId)"
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -167,7 +202,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "herafi_dz_database.db"
                 )
-                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
+                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
                     .build()
                 INSTANCE = instance
                 instance

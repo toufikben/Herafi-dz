@@ -571,6 +571,23 @@ object Localization {
                 "new_notification_body" -> when (lang) { AppLanguage.AR -> "إشعار عند وصول طلب خدمة جديد أو تغيّر حالة طلبك"; AppLanguage.FR -> "Alerte en cas de nouvelle demande de service ou de changement d'état de votre demande"; AppLanguage.EN -> "Notification when a new service request arrives or your request status changes" }
                 "settings_success_suffix" -> when (lang) { AppLanguage.AR -> " بنجاح"; AppLanguage.FR -> " avec succès"; AppLanguage.EN -> " successfully" }
                 "wilaya_default" -> when (lang) { AppLanguage.AR -> "الجزائر العاصمة"; AppLanguage.FR -> "Alger"; AppLanguage.EN -> "Algiers" }
+                // Registration screen. These three were referenced but never
+                // translated, so `else -> key` printed the identifier itself.
+                "worker_intro_text" -> when (lang) {
+                    AppLanguage.AR -> "املأ بياناتك وسنضيفك إلى دليل الحرفيين في الجزائر."
+                    AppLanguage.FR -> "Remplissez vos informations et nous vous ajouterons au guide des artisans d'Algérie."
+                    AppLanguage.EN -> "Fill in your details and we will add you to Algeria's craftsman directory."
+                }
+                "trade_specialty_label" -> when (lang) {
+                    AppLanguage.AR -> "المهنة / التخصص"
+                    AppLanguage.FR -> "Métier / spécialité"
+                    AppLanguage.EN -> "Trade / specialty"
+                }
+                "phone_required_error" -> when (lang) {
+                    AppLanguage.AR -> "الرجاء إدخال رقم الهاتف"
+                    AppLanguage.FR -> "Veuillez saisir un numéro de téléphone"
+                    AppLanguage.EN -> "Please enter a phone number"
+                }
                 else -> key
             }
             var result = raw

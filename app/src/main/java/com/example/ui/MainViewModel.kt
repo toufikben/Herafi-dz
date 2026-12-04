@@ -702,7 +702,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 is ServiceRequestResult.Error -> userNotification.value = when (result.message) {
                     "auth_required" -> Localization.Ui.text("login_required", language)
                     "description_invalid" -> Localization.Ui.text("description_hint", language)
-                    else -> Localization.Ui.text("error_auth_unknown", language)
+                    else -> Localization.authErrorMessage(language, "error_auth_unknown")
                 }
             }
             showServiceRequestDialog.value = false
