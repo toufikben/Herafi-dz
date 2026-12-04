@@ -452,15 +452,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             // The manual refresh used to fetch the customer's requests even on a
             // craftsman account, where that query returns nothing: pulling to
             // refresh never picked up new work from the inbox.
+            //
+            // The craftsman branch then threw its own result away and reported
+            // success unconditionally, so a refresh that never reached the server
+            // still looked fine and the offline banner below could not appear for
+            // a craftsman. Keep whatever the call returned.
             val result = if (isCraftsman) {
                 serviceRequestRepository.refreshForCraftsmanDirect()
-                serviceRequests.value = serviceRequestRepository.getAssignedRequests()
-                Result.success(serviceRequests.value.size)
             } else {
                 serviceRequestRepository.refreshCurrentUserRequests()
             }
-            if (!isCraftsman) {
-                serviceRequests.value = serviceRequestRepository.getForCurrentUser().first()
+            serviceRequests.value = if (isCraftsman) {
+                serviceRequestRepository.getAssignedRequests()
+            } else {
+                serviceRequestRepository.getForCurrentUser().first()
             }
             if (synced > 0) userNotification.value = Localization.Ui.text("synced_banner", language, "count" to synced.toString())
             if (result.isFailure && serviceRequests.value.any { it.syncState != ServiceRequestEntity.SYNCED }) {
