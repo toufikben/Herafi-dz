@@ -28,7 +28,9 @@ class CraftsmanDirectInboxNameTest {
 
     @Test
     fun `P2-12 the direct craftsman refresh resolves customer names`() {
-        val direct = body("refreshForCraftsmanDirect", "private suspend fun mergeRequests")
+        // Bounded by the next method that actually follows it. The old anchor was
+        // `mergeRequests`, which was dead code once the inbox became a local read.
+        val direct = body("refreshForCraftsmanDirect", "private suspend fun refreshForCraftsman(")
         assertTrue(
             "refreshForCraftsmanDirect must resolve the customer display names, " +
                 "otherwise every incoming request is anonymous",

@@ -199,12 +199,11 @@ data class UpdateServiceRequestStatusBody(
  * A row from `public.craftsmen`.
  *
  * Every field carries a default, because the table is fetched with partial
- * `select`s: `getCraftsmanForOwner()` is called with `select = "id"` from
- * `getAssignedRequests()` and `refreshForCraftsman()`, and both callers only read
- * `id`. Moshi treats a constructor parameter without a default as required, so
- * the seventeen strictly-typed fields here made decoding `[{"id": "..."}]` throw
- * `Required value 'owner_id' missing`. Both call sites swallow the exception, so
- * a craftsman's inbox was silently always empty.
+ * `select`s. `getCraftsmanForOwner()` is called with `select = "id"` and the
+ * caller only reads `id`. Moshi treats a constructor parameter without a default
+ * as required, so the seventeen strictly-typed fields here made decoding
+ * `[{"id": "..."}]` throw `Required value 'owner_id' missing`, and the
+ * `runCatching` around it turned that into an empty list.
  */
 @JsonClass(generateAdapter = true)
 data class RemoteCraftsman(

@@ -109,7 +109,7 @@ class CraftsmanPaginationTest {
         val repo = java.io.File("src/main/java/com/example/data/ServiceRequestRepository.kt").readText()
         val start = repo.indexOf("suspend fun refreshForCraftsmanDirect(")
         assertTrue("refreshForCraftsmanDirect must exist", start > 0)
-        val end = repo.indexOf("private suspend fun mergeRequests", start)
+        val end = repo.indexOf("private suspend fun refreshForCraftsman(", start)
         val body = repo.substring(start, end)
         assertTrue(
             "the inbox has the same delete-then-insert shape: " +

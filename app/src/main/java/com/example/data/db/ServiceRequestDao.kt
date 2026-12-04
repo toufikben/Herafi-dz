@@ -35,6 +35,18 @@ interface ServiceRequestDao {
     @Query("SELECT * FROM service_requests WHERE customerId = :customerId AND syncState IN ('pending', 'failed') ORDER BY createdAt ASC")
     suspend fun getPendingForCustomer(customerId: String): List<ServiceRequestEntity>
 
+    /**
+     * The craftsman inbox, read from the local cache.
+     *
+     * A refresh is what writes these rows; reading them back must not need a
+     * second network round trip. The old lookup asked the server for the owned
+     * craftsman ids on every read and turned any failure into an empty list, so
+     * a transient error emptied the craftsman's screen even though every row was
+     * still in Room.
+     */
+    @Query("SELECT * FROM service_requests WHERE remoteId IS NOT NULL AND customerId <> :currentUserId ORDER BY createdAt DESC")
+    suspend fun getLocalInbox(currentUserId: String): List<ServiceRequestEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(request: ServiceRequestEntity)
 
