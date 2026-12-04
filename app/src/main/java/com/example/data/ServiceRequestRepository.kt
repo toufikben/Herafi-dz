@@ -217,7 +217,13 @@ class ServiceRequestRepository(
             commune = commune,
             description = description,
             imageUrls = stringListToJson(image_urls),
-            pendingPhotoPaths = "[]",
+            // The photo retry queue is local state, and this row is written with
+            // REPLACE on every refresh. Resetting it to "[]" dropped whatever
+            // uploads were still owed: `syncPendingRequests()` uploads what it
+            // can and stores the rest here, and the very next refresh erased that
+            // list, so a photo whose upload failed while offline was never tried
+            // again. Keep it for the row we already have.
+            pendingPhotoPaths = existing?.pendingPhotoPaths ?: "[]",
             status = status,
             syncState = ServiceRequestEntity.SYNCED,
             createdAt = parseTimestamp(created_at) ?: existing?.createdAt ?: System.currentTimeMillis(),
