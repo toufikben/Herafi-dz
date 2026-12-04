@@ -40,7 +40,17 @@ class SupabaseCraftsmanSync(
                 onComplete = {
                     // Only once every page was read: a partial walk means the rows
                     // we did not see are unknown, not gone.
-                    dao.deleteRemoteCraftsmenNotIn(all.map { it.id })
+                    //
+                    // The keep-list must hold the *local* ids. `toLocalEntity()`
+                    // stores every server row as `remote_<uuid>`, and the prune
+                    // query is `id LIKE 'remote_%' AND id NOT IN (:keepIds)`. This
+                    // list used to be `all.map { it.id }` -- the bare uuid -- so
+                    // no stored id ever matched and the query deleted the entire
+                    // catalogue: on startup, and again every 60 seconds from
+                    // `startCraftsmenSyncLoop`. Every page was inserted and then
+                    // immediately wiped, so the list was empty most of the time
+                    // and flickered with whatever the last page had written.
+                    dao.deleteRemoteCraftsmenNotIn(all.map { "remote_${it.id}" })
                 }
             )
             SyncResult.Success(all.size)
