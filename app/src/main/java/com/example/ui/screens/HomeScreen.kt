@@ -129,6 +129,9 @@ fun HomeScreen(
     val notificationIntervalSeconds by viewModel.notificationIntervalSeconds.collectAsStateWithLifecycle()
     val craftsmenNotificationEnabled by viewModel.craftsmenNotificationEnabled.collectAsStateWithLifecycle()
     val isCraftsmanAvailable by viewModel.isCraftsmanAvailable.collectAsStateWithLifecycle()
+    // The profile editor opens on the craftsman's own row; without it the form
+    // started blank with Algiers pre-selected and relocated people on save.
+    val ownedCraftsman by viewModel.ownedCraftsman.collectAsStateWithLifecycle()
     val passwordUpdateInProgress by viewModel.passwordUpdateInProgress.collectAsStateWithLifecycle()
     val passwordUpdateResult by viewModel.passwordUpdateResult.collectAsStateWithLifecycle()
     val settingsThemeMode by viewModel.settingsThemeMode.collectAsStateWithLifecycle()
@@ -621,11 +624,12 @@ fun HomeScreen(
                         craftsmenNotificationEnabled = craftsmenNotificationEnabled,
                         isUpdatingPassword = passwordUpdateInProgress,
                         passwordResult = passwordUpdateResult,
+                        currentCraftsman = ownedCraftsman,
                         onDismiss = { viewModel.closeSettings() },
                         onChangePassword = { newPassword -> viewModel.changePassword(newPassword) },
                         onLogout = { viewModel.logoutUser() },
                         onResetCraftsman = { viewModel.resetCraftsman() },
-                        onUpdateCraftsmanField = { field, value -> viewModel.updateCraftsmanField(field, value) },
+                        onSaveProfile = { edit -> viewModel.saveCraftsmanProfile(edit) },
                         onToggleRequestNotifications = { enabled -> viewModel.toggleRequestNotifications(enabled) },
                         onToggleCraftsmanAvailability = { available -> viewModel.toggleCraftsmanAvailability(available) },
                         onToggleCraftsmanNotifications = { enabled -> viewModel.toggleCraftsmanNotifications(enabled) },

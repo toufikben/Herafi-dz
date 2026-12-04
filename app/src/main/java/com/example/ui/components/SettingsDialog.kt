@@ -53,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.data.db.CraftsmanEntity
 import com.example.data.db.UserEntity
 import com.example.data.model.AlgeriaWilayas
 import com.example.data.model.AppLanguage
@@ -78,11 +79,12 @@ fun SettingsDialog(
     craftsmenNotificationEnabled: Boolean,
     isUpdatingPassword: Boolean,
     passwordResult: String?, // Success message | null | error message
+    currentCraftsman: CraftsmanEntity? = null,
     onDismiss: () -> Unit,
     onChangePassword: (String) -> Unit,
     onLogout: () -> Unit,
     onResetCraftsman: () -> Unit,
-    onUpdateCraftsmanField: (field: String, value: String) -> Unit,
+    onSaveProfile: (CraftsmanProfileEdit) -> Unit,
     onToggleRequestNotifications: (Boolean) -> Unit,
     onToggleCraftsmanAvailability: (Boolean) -> Unit,
     onToggleCraftsmanNotifications: (Boolean) -> Unit,
@@ -134,11 +136,12 @@ fun SettingsDialog(
                         language = language
                     )
                     HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
-                    if (isCraftsman) {
-                        CraftsmanSection(
+                        if (isCraftsman) {
+                            CraftsmanSection(
                             isAvailable = isCraftsmanAvailable,
                             craftsmenNotificationEnabled = craftsmenNotificationEnabled,
-                            onUpdateCraftsmanField = onUpdateCraftsmanField,
+                            currentCraftsman = currentCraftsman,
+                            onSaveProfile = onSaveProfile,
                             onToggleAvailability = onToggleCraftsmanAvailability,
                             onResetCraftsman = onResetCraftsman,
                             language = language,
@@ -358,19 +361,28 @@ private fun NotificationSection(
 private fun CraftsmanSection(
     isAvailable: Boolean,
     craftsmenNotificationEnabled: Boolean,
-    onUpdateCraftsmanField: (String, String) -> Unit,
+    currentCraftsman: CraftsmanEntity?,
+    onSaveProfile: (CraftsmanProfileEdit) -> Unit,
     onToggleAvailability: (Boolean) -> Unit,
     onResetCraftsman: () -> Unit,
     language: AppLanguage,
 ) {
-    var name by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
-    var wilayaCode by remember { mutableStateOf(16) }
-    var commune by remember { mutableStateOf("") }
-    var dailyRate by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
+    // The form opens on what the craftsman already has. It used to start
+    // blank with the wilaya hard-coded to 16, so editing one field silently
+    // relocated a craftsman from Ouargla to Algiers, and an emptied field
+    // restored its old value because the ViewModel read blank as "unchanged".
+    val initial = remember(currentCraftsman?.id) {
+        CraftsmanProfileEdit.initial(currentCraftsman)
+    }
+    var name by remember(initial) { mutableStateOf(initial.name) }
+    var phone by remember(initial) { mutableStateOf(initial.phone) }
+    var wilayaCode by remember(initial) { mutableStateOf(initial.wilayaCode) }
+    var commune by remember(initial) { mutableStateOf(initial.commune) }
+    var dailyRate by remember(initial) {
+        mutableStateOf(if (initial.dailyRateDzd > 0) initial.dailyRateDzd.toString() else "")
+    }
+    var description by remember(initial) { mutableStateOf(initial.description) }
     var wilayaExpanded by remember { mutableStateOf(false) }
-    var updateResult by remember { mutableStateOf<String?>(null) }
 
     SectionHeader(icon = Icons.Default.Person, title = Localization.craftsmanSectionTitle(language))
     ToggleRow(
@@ -390,7 +402,7 @@ private fun CraftsmanSection(
 
     OutlinedTextField(
         value = name,
-        onValueChange = { name = it; updateResult = null },
+        onValueChange = { name = it },
         label = { Text(Localization.professionalNameLabel(language)) },
         singleLine = true,
         modifier = Modifier.fillMaxWidth()
@@ -398,7 +410,7 @@ private fun CraftsmanSection(
     Spacer(modifier = Modifier.height(8.dp))
     OutlinedTextField(
         value = phone,
-        onValueChange = { phone = it; updateResult = null },
+        onValueChange = { phone = it },
         label = { Text(Localization.phoneFieldLabel(language)) },
         singleLine = true,
         modifier = Modifier.fillMaxWidth()
@@ -412,7 +424,7 @@ private fun CraftsmanSection(
             modifier = Modifier.weight(1f)
         ) {
             TextField(
-                value = AlgeriaWilayas.list.find { it.code == wilayaCode }?.nameAr ?: Localization.Ui.text("wilaya_default", language),
+                value = AlgeriaWilayas.nameForCode(wilayaCode, language),
                 onValueChange = {},
                 readOnly = true,
                 label = { Text(Localization.wilayaFieldLabel(language)) },
@@ -425,11 +437,13 @@ private fun CraftsmanSection(
                 expanded = wilayaExpanded,
                 onDismissRequest = { wilayaExpanded = false }
             ) {
-                (1..58).forEach { code ->
+                // Driven by the list itself: the list holds 69 wilayas, and an
+                // old hard-coded range of 1..58 silently hid eleven of them.
+                AlgeriaWilayas.list.forEach { wilaya ->
                     DropdownMenuItem(
-                        text = { Text("${code.toString().padStart(2, '0')} - ${AlgeriaWilayas.list.find { it.code == code }?.nameAr ?: ""}") },
+                        text = { Text(AlgeriaWilayas.getNameForLanguage(wilaya, language)) },
                         onClick = {
-                            wilayaCode = code
+                            wilayaCode = wilaya.code
                             wilayaExpanded = false
                         }
                     )
@@ -439,7 +453,7 @@ private fun CraftsmanSection(
         Spacer(modifier = Modifier.width(8.dp))
         OutlinedTextField(
             value = commune,
-            onValueChange = { commune = it; updateResult = null },
+            onValueChange = { commune = it },
             label = { Text(Localization.communeFieldLabel(language)) },
             singleLine = true,
             modifier = Modifier.weight(1f)
@@ -448,7 +462,7 @@ private fun CraftsmanSection(
     Spacer(modifier = Modifier.height(8.dp))
     OutlinedTextField(
         value = dailyRate,
-        onValueChange = { dailyRate = it; updateResult = null },
+        onValueChange = { dailyRate = it },
         label = { Text(Localization.dailyRateOptionalLabel(language)) },
         singleLine = true,
         modifier = Modifier.fillMaxWidth()
@@ -456,28 +470,33 @@ private fun CraftsmanSection(
     Spacer(modifier = Modifier.height(8.dp))
     OutlinedTextField(
         value = description,
-        onValueChange = { description = it; updateResult = null },
+        onValueChange = { description = it },
         label = { Text(Localization.professionalDescriptionLabel(language)) },
         modifier = Modifier.fillMaxWidth().height(70.dp),
         maxLines = 3
     )
 
-    if (updateResult != null) {
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = updateResult.orEmpty(),
-            color = MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.bodySmall
-        )
-    }
-
     Spacer(modifier = Modifier.height(12.dp))
     Button(
         onClick = {
-            val rateInt = dailyRate.toIntOrNull()
-            onUpdateCraftsmanField("profile", "$name|$phone|$wilayaCode|$commune|$rateInt|$description")
-            updateResult = Localization.updateSuccess(language)
-            name = ""; phone = ""; commune = ""; dailyRate = ""; description = ""
+            // The payload used to be a `|`-joined string that the ViewModel
+            // split and silently dropped when the count was not six. A
+            // description containing a pipe lost the edit while the dialog
+            // still announced success. A typed value object carries the same
+            // information with no delimiter to collide with.
+            onSaveProfile(
+                CraftsmanProfileEdit(
+                    name = name,
+                    phone = phone,
+                    wilayaCode = wilayaCode,
+                    commune = commune,
+                    dailyRateDzd = dailyRate.toIntOrNull()?.coerceIn(0, 10_000_000) ?: 0,
+                    description = description
+                )
+            )
+            // No success message here: the ViewModel owns the outcome and
+            // reports it once the local write and the server upload are done.
+            // Announcing "Saved successfully" before the write was the defect.
         },
         modifier = Modifier.fillMaxWidth()
     ) {
