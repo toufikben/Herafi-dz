@@ -12,7 +12,6 @@ import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -38,25 +37,21 @@ class ServiceRequestRepository(
     }
 
     suspend fun getAssignedRequests(): List<ServiceRequestEntity> {
-        // Fetch all requests assigned to any craftsman profile the current owner has.
-        val api = SupabaseApiProvider.create(userRepository.getSupabaseAccessToken())
-        val profiles = api?.let {
-            runCatching {
-                it.getCraftsmanForOwner(
-                    ownerId = "eq.${userRepository.getCurrentUserId().orEmpty()}",
-                    select = "id",
-                    limit = 10
-                )
-            }.getOrDefault(emptyList())
-        }.orEmpty()
-        val ownedIds = profiles.map { it.id }
-        if (ownedIds.isEmpty()) return emptyList()
-        var merged = emptyList<ServiceRequestEntity>()
-        ownedIds.forEach { cid ->
-            val items = dao.getForCraftsman(cid).first()
-            merged = mergeRequests(merged, items)
-        }
-        return merged.sortedByDescending { it.createdAt }
+        // The inbox is read from the local cache: a refresh is what writes these
+        // rows, and reading them back must not need a second round trip.
+        //
+        // This used to ask the server for the owned craftsman ids first and turn
+        // any failure into `emptyList()`. Every pull-to-refresh and every live
+        // poll then replaced `serviceRequests` with that empty list immediately
+        // after the refresh had just written the rows into Room, so a transient
+        // error cleared the craftsman's screen while the data was still there.
+        //
+        // The scope matches `deleteOtherCustomersRemoteRequests`, so what a
+        // refresh prunes and what the screen shows are the same set by
+        // construction.
+        val ownerId = userRepository.getCurrentUserId().orEmpty()
+        if (ownerId.isBlank()) return emptyList()
+        return dao.getLocalInbox(ownerId)
     }
 
     /** Status update initiated by the craftsman (or by the customer confirming completion). */
@@ -125,23 +120,6 @@ class ServiceRequestRepository(
             }
             remoteRequests.size
         }
-    }
-
-    private suspend fun mergeRequests(
-        existing: List<ServiceRequestEntity>,
-        incoming: List<ServiceRequestEntity>
-    ): List<ServiceRequestEntity> {
-        val map = existing.associateBy { it.remoteId ?: it.id }
-        val merged = ArrayList<ServiceRequestEntity>(existing)
-        incoming.forEach { incomingRequest ->
-            val key = incomingRequest.remoteId ?: incomingRequest.id
-            if (map.containsKey(key)) {
-                merged.replaceAll { if ((it.remoteId ?: it.id) == key) incomingRequest else it }
-            } else {
-                merged.add(incomingRequest)
-            }
-        }
-        return merged
     }
 
     private suspend fun refreshForCraftsman(
