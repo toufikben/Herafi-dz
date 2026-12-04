@@ -37,7 +37,11 @@ class CraftsmanInboxCustomerNameTest {
     @Test
     fun `P2-12 the craftsman entity carries the customer name`() {
         val start = source.indexOf("private fun com.example.data.remote.RemoteServiceRequest.toCraftsmanEntity")
-        val end = source.indexOf("private fun com.example.data.remote.RemoteServiceRequest.toEntity")
+        assertTrue("toCraftsmanEntity must exist", start > 0)
+        // The customer-path helper is `suspend` (it awaits a DAO lookup), so anchor
+        // on the extension name rather than on the exact modifier list.
+        val end = source.indexOf(".toEntity(", start)
+        assertTrue("toEntity must follow toCraftsmanEntity", end > start)
         val body = source.substring(start, end)
         assertTrue(
             "toCraftsmanEntity must accept the customer name",
