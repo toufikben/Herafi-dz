@@ -1068,7 +1068,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 status = if (available) "published" else "pending",
                 is_available = available
             )
-            val syncResult = runCatching { api?.upsertOwnedCraftsman(profile = body) }
+            val syncResult = runCatching {
+                api?.updateOwnedCraftsman(ownerId = "eq.$uid", body = body)?.firstOrNull()
+            }
             if (syncResult.isFailure || syncResult.getOrNull() == null) {
                 userNotification.value = Localization.Ui.text("availability_local", language)
             } else {
@@ -1143,7 +1145,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 status = if (local.isAvailable) "published" else "pending",
                 is_available = local.isAvailable
             )
-            val syncResult = runCatching { api?.upsertOwnedCraftsman(profile = body) }
+            val syncResult = runCatching {
+                api?.updateOwnedCraftsman(ownerId = "eq.$uid", body = body)?.firstOrNull()
+            }
             if (syncResult.isFailure || syncResult.getOrNull() == null) {
                 userNotification.value = Localization.Ui.text("profile_edits_local", language)
             } else {
