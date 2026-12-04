@@ -297,8 +297,10 @@ fun CraftsmanCard(
                                     color = GoldAccent
                                 )
                                 Text(
+                                    // 024 makes the count the number of customers; the label
+                                    // follows the meaning.
                                     text = "(${craftsman.ratingCount} ${
-                                        if (language == AppLanguage.AR) Localization.Ui.text("rating_word", language) else if (language == AppLanguage.FR) "avis" else "reviews"
+                                        Localization.Ui.text("customer_count_word", language)
                                     })",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
