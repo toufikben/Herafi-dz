@@ -268,12 +268,22 @@ data class UpsertProfileBody(
     val role: String = "customer"
 )
 
+/**
+ * A row from `public.profiles`.
+ *
+ * Both fields a partial `select` can leave out carry defaults. PostgREST returns
+ * exactly the columns asked for, and the customer-name lookup asks for
+ * `id,display_name` only: with `role` (and a nullable `display_name`) declared as
+ * required, Moshi threw `Required value 'role' missing` on every row and the
+ * lookup's `getOrDefault(emptyMap())` swallowed it — every incoming request
+ * stayed anonymous and nothing in the logs said why.
+ */
 @JsonClass(generateAdapter = true)
 data class RemoteProfile(
     val id: String,
-    val display_name: String,
+    val display_name: String? = null,
     val phone: String? = null,
-    val role: String
+    val role: String = "customer"
 )
 
 @JsonClass(generateAdapter = true)
