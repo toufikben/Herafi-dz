@@ -87,11 +87,14 @@ class CraftsmanCataloguePruneTest {
         }
         val start = dao.indexOf("fun deleteRemoteCraftsmenNotIn(")
         assertTrue("deleteRemoteCraftsmenNotIn must exist", start > 0)
+        // The @Query annotation sits above the function, so take a window that
+        // starts before it rather than a slice from the function name onward.
+        val windowStart = (start - 400).coerceAtLeast(0)
         val end = dao.indexOf("\n\n", start)
-        val signature = dao.substring(start, if (end < 0) dao.length else end)
+        val block = dao.substring(windowStart, if (end < 0) dao.length else end)
         assertTrue(
             "the delete must stay scoped to server rows, so user-created craftsmen survive",
-            signature.contains("id LIKE 'remote_%'")
+            block.contains("id LIKE 'remote_%'")
         )
     }
 }
