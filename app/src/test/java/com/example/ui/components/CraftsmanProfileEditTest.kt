@@ -155,17 +155,22 @@ class CraftsmanProfileEditTest {
         val codes = com.example.data.model.AlgeriaWilayas.list.map { it.code }
         assertEquals("the list must not contain duplicate codes", codes.size, codes.toSet().size)
 
-        // The picker must be driven by the list, not by a range literal.
-        val picker = java.io.File(
-            "src/main/java/com/example/ui/components/SettingsDialog.kt"
-        ).readText()
+        // Unit tests run from the module directory, so a repository-relative
+        // path needs the "../" form. Resolve both roots so the assertion is
+        // about the source, not about which directory Gradle picked.
+        val picker = listOf(
+            java.io.File("src/main/java/com/example/ui/components/SettingsDialog.kt"),
+            java.io.File("../app/src/main/java/com/example/ui/components/SettingsDialog.kt")
+        ).firstOrNull { it.isFile }
+            ?: error("cannot locate SettingsDialog.kt from ${java.io.File(".").absolutePath}")
+        val source = picker.readText()
         assertFalse(
             "a hard-coded (1..58) hides every wilaya above 58",
-            picker.contains("(1..58)")
+            source.contains("(1..58)")
         )
         assertTrue(
             "the picker must iterate the wilaya list itself",
-            picker.contains("AlgeriaWilayas.list")
+            source.contains("AlgeriaWilayas.list")
         )
 
         // And the province the editor used to hard-code must be in the list.
