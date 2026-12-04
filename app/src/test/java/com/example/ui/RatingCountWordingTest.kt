@@ -18,7 +18,20 @@ import org.junit.Test
  */
 class RatingCountWordingTest {
 
-    private fun read(path: String) = java.io.File(path).readText()
+    private fun read(path: String): String {
+        // Unit tests run from the module directory, so a repository-relative
+        // path such as "supabase/migrations/..." needs the "../" form. Resolve
+        // both roots so the assertion is about the source, not about which
+        // directory Gradle happened to pick.
+        val candidates = listOf(
+            java.io.File(path),
+            java.io.File("../$path"),
+            java.io.File("app/$path")
+        )
+        val file = candidates.firstOrNull { it.isFile }
+            ?: error("cannot locate $path from ${java.io.File(".").absolutePath}")
+        return file.readText()
+    }
 
     @Test
     fun `the card labels the published count as customers`() {
@@ -49,8 +62,8 @@ class RatingCountWordingTest {
         val start = source.indexOf("\"customer_count_word\"")
         assertTrue("the key must exist", start > 0)
         val line = source.substring(start, source.indexOf('\n', start))
-        assertTrue("Arabic", line.contains(AppLanguage.AR.name).not() || line.isNotBlank())
         // The line must carry a distinct value for each shipped language.
+        assertTrue("Arabic", line.contains("AppLanguage.AR"))
         assertTrue("French", line.contains("AppLanguage.FR"))
         assertTrue("English", line.contains("AppLanguage.EN"))
     }
