@@ -217,7 +217,7 @@ class ServiceRequestRepository(
         )
     }
 
-    private fun com.example.data.remote.RemoteServiceRequest.toEntity(
+    private suspend fun com.example.data.remote.RemoteServiceRequest.toEntity(
         customerId: String,
         dao: ServiceRequestDao,
         customerDisplayName: String? = null

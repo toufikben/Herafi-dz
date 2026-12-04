@@ -17,8 +17,20 @@ interface ServiceRequestDao {
     @Query("SELECT * FROM service_requests WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): ServiceRequestEntity?
 
+    /**
+     * Look a request up by its server id.
+     *
+     * This must be `suspend`: a DAO method that is neither suspending nor
+     * returning a `Flow` runs on the calling thread after
+     * `RoomDatabase.assertNotMainThread()`, and the database is built without
+     * `allowMainThreadQueries()`. Every caller here is inside
+     * `viewModelScope.launch` (main thread), so the blocking form threw
+     * `IllegalStateException` on every call — a customer's list never picked up
+     * a server-side status change, and an accepted status update was reported
+     * to the user as failed.
+     */
     @Query("SELECT * FROM service_requests WHERE remoteId = :remoteId LIMIT 1")
-    fun findByRemoteId(remoteId: String): ServiceRequestEntity?
+    suspend fun findByRemoteId(remoteId: String): ServiceRequestEntity?
 
     @Query("SELECT * FROM service_requests WHERE customerId = :customerId AND syncState IN ('pending', 'failed') ORDER BY createdAt ASC")
     suspend fun getPendingForCustomer(customerId: String): List<ServiceRequestEntity>

@@ -6,7 +6,20 @@ import androidx.room.PrimaryKey
 
 @Entity(
     tableName = "service_requests",
-    indices = [Index(value = ["customerId", "clientRequestId"], unique = true)]
+    indices = [
+        // These names are the ones the migrations create. Room validates the
+        // migrated schema by comparing index names, so an unnamed index (which
+        // Room would call `index_service_requests_customerId_clientRequestId`)
+        // can never match `service_requests_client_request_idx` and the upgrade
+        // fails with "Migration didn't properly handle: service_requests".
+        Index(value = ["customerId", "createdAt"], name = "service_requests_customer_idx"),
+        Index(value = ["craftsmanId", "createdAt"], name = "service_requests_craftsman_idx"),
+        Index(
+            value = ["customerId", "clientRequestId"],
+            name = "service_requests_client_request_idx",
+            unique = true
+        )
+    ]
 )
 data class ServiceRequestEntity(
     @PrimaryKey     val id: String,
