@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import com.example.data.db.CraftsmanEntity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
