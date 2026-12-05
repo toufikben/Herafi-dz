@@ -446,6 +446,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             // P2-19: flush reviews that were saved while offline before syncing requests.
             runCatching { repository.retryPendingReviews() }
             runCatching { repository.retryPendingCustomerReviews(database.customerReviewDao()) }
+            // Both directions come back from the server, so the "already rated"
+            // state survives a reinstall or a second device.
+            runCatching {
+                userRepository.getCurrentUserId()?.let { uid ->
+                    repository.refreshCustomerReviews(database.customerReviewDao(), uid)
+                }
+            }
             val synced = serviceRequestRepository.syncPendingRequests()
             val savedUser = userRepository.getSavedUser()
             val isCraftsman = savedUser?.userType.equals("CRAFTSMAN", ignoreCase = true)

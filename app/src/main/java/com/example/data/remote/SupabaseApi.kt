@@ -58,6 +58,24 @@ interface SupabaseApi {
 
     @GET("rest/v1/customer_reviews")
     @Headers("Accept-Profile: public")
+    suspend fun getCustomerReviewsForUser(
+        // Rows the signed-in user is either the author or the subject of, which is
+        // exactly what the "customer reviews readable by parties" policy allows.
+        // A plain filter cannot express this, and without this endpoint the whole
+        // craftsman -> customer direction stayed on the device that wrote it.
+        @Query("or") or: String,
+        @Query("select") select: String = "*",
+        @Query("order") order: String = "created_at.desc,id.asc",
+        @Query("limit") limit: Int = 1000,
+        @Query("offset") offset: Int = 0
+    ): List<RemoteCustomerReview>
+
+    /**
+     * RemoteCustomerReview by craftsman, kept for the caller of the craftsman's
+     * own profile. Not used while app display is server-owned.
+     */
+    @GET("rest/v1/customer_reviews")
+    @Headers("Accept-Profile: public")
     suspend fun getCustomerReviewsForCraftsman(
         @Query("craftsman_id") craftsmanId: String,
         @Query("select") select: String = "*",

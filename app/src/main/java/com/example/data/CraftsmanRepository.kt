@@ -285,6 +285,69 @@ class CraftsmanRepository(
     }
 
     /**
+     * Pulls the craftsman -> customer reviews the signed-in user can see.
+     *
+     * The reverse direction had no pull at all: the endpoint was declared on the
+     * API and never called, so those rows existed only on the device that wrote
+     * them. On the same craftsman's second phone, or after a reinstall, the
+     * "already rated" state disappeared and the rate button came back — only the
+     * server's unique index stopped the duplicate, as a raw conflict. The
+     * customer who was reviewed could not read it either, although the policy
+     * allows him.
+     *
+     * The fetched row is stored under `remote_<uuid>`, so the local copy — keyed
+     * by the bare uuid it was uploaded with — is dropped first or the review is
+     * listed twice. `is_verified` is taken from the server, never invented here.
+     */
+    suspend fun refreshCustomerReviews(
+        customerReviewDao: com.example.data.db.CustomerReviewDao,
+        currentUserId: String
+    ): Boolean {
+        val api = com.example.data.remote.SupabaseApiProvider.create() ?: return false
+        val result = runCatching {
+            val all = mutableListOf<com.example.data.remote.RemoteCustomerReview>()
+            com.example.data.remote.Pagination.walk(
+                fetch = { limit, offset ->
+                    api.getCustomerReviewsForUser(
+                        or = "(reviewer_id.eq.$currentUserId,customer_id.eq.$currentUserId)",
+                        limit = limit,
+                        offset = offset
+                    )
+                },
+                onPage = { all += it }
+            )
+            all.forEach { review ->
+                customerReviewDao.deleteById(review.id)
+                customerReviewDao.insert(
+                    com.example.data.db.CustomerReviewEntity(
+                        id = "remote_${review.id}",
+                        requestId = review.request_id,
+                        customerId = review.customer_id,
+                        craftsmanId = review.craftsman_id,
+                        reviewerId = review.reviewer_id,
+                        scoreTen = review.score.coerceIn(0.0, 10.0),
+                        clarity = review.clarity?.coerceIn(0.0, 10.0),
+                        punctuality = review.punctuality?.coerceIn(0.0, 10.0),
+                        paymentReliability = review.payment_reliability?.coerceIn(0.0, 10.0),
+                        respect = review.respect?.coerceIn(0.0, 10.0),
+                        comment = review.comment.trim().take(500),
+                        tagsCsv = review.tags?.joinToString(",")?.take(250) ?: "",
+                        // Verification is the server's call (a completed request);
+                        // a local row never starts verified and must not override
+                        // what the server decided.
+                        isVerified = review.is_verified,
+                        timestamp = com.example.data.remote.IsoTimestamp.parse(review.created_at)
+                            ?: System.currentTimeMillis(),
+                        syncState = com.example.data.db.CustomerReviewEntity.SYNCED
+                    )
+                )
+            }
+            true
+        }
+        return result.getOrDefault(false)
+    }
+
+    /**
      * Inserts a craftsman profile owned by [ownerId].
      *
      * Returns [Result.failure] instead of throwing: callers run inside coroutines where a
