@@ -260,7 +260,12 @@ class ServiceRequestRepository(
             com.example.data.remote.Pagination.walk(
                 fetch = { limit, offset ->
                     api.getServiceRequestsForCustomer(
-                        customerId = customerId,
+                        // PostgREST needs an operator in the value: a bare
+                        // `customer_id=<uuid>` is rejected with HTTP 400
+                        // ("failed to parse filter"), and the 400 was swallowed
+                        // by the outer runCatching, so a customer's request list
+                        // was always empty.
+                        customerId = "eq.$customerId",
                         limit = limit,
                         offset = offset
                     )

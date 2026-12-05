@@ -120,7 +120,10 @@ class SupabaseCraftsmanSync(
             val reviews = mutableListOf<RemoteReview>()
             Pagination.walk(
                 fetch = { limit, offset ->
-                    supabaseApi.getReviewsForCraftsman(remoteId, limit = limit, offset = offset)
+                    // Same rule as the requests filter: PostgREST rejects a bare
+                    // uuid, so the reviews pull always failed with HTTP 400 and a
+                    // craftsman's profile showed no server reviews at all.
+                    supabaseApi.getReviewsForCraftsman("eq.$remoteId", limit = limit, offset = offset)
                 },
                 onPage = { reviews += it }
             )
