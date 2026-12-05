@@ -19,3 +19,9 @@ debug.keystore
 *.jks
 *.keystore
 my-upload-key.jks
+
+# Build artefacts downloaded for device inspection, and raw screenshots/dumps.
+# The SQL evidence under evidence/ is text and stays tracked.
+apk/
+evidence/herafi-p2/*.png
+evidence/herafi-p2/*.xml
