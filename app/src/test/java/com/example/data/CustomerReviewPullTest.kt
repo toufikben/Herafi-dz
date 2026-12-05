@@ -51,12 +51,14 @@ class CustomerReviewPullTest {
             api.contains("suspend fun getCustomerReviewsForUser(")
         )
         val start = api.indexOf("suspend fun getCustomerReviewsForUser(")
+        assertTrue("the endpoint must exist", start > 0)
         val end = api.indexOf("): List<RemoteCustomerReview>", start)
+        assertTrue("could not bound the endpoint", end > start)
         val signature = api.substring(start, end)
         assertTrue(
             "the caller asks for rows it is either the reviewer or the subject of, " +
                 "which the server-side policy already allows",
-            signature.contains("or=")
+            signature.contains("@Query(\"or\")")
         )
     }
 
