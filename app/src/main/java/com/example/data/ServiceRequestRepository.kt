@@ -270,6 +270,11 @@ class ServiceRequestRepository(
             val customerNames = fetchCustomerDisplayNames(api, remoteRequests.mapNotNull { it.customer_id.takeIf { it.isNotBlank() } }.distinct())
             dao.insertAll(remoteRequests.map { remote -> remote.toEntity(customerId, dao, customerNames[remote.customer_id]) })
             remoteRequests.size
+        }.onFailure {
+            // The caller turns a failure into "show whatever Room already has",
+            // which is right for the user but left this path completely silent:
+            // a decode or insert error looked exactly like "no requests yet".
+            android.util.Log.w("HerafiSync", "customer request refresh failed", it)
         }
     }
 
