@@ -416,6 +416,16 @@ class ServiceRequestRepository(
         if (cleanDescription.length !in 10..2000) {
             return ServiceRequestResult.Error("description_invalid")
         }
+        // A row created from the "add worker" tab (`worker_<uuid>`) has no server
+        // account behind it, so `toRemoteCraftsmanId()` maps it to null and the
+        // server would accept an unassigned open request that no craftsman ever
+        // sees — and the next refresh would then replace the local craftsman link
+        // with that null. That worker is a directory entry to be contacted by
+        // phone or WhatsApp (both offered on his card), not a platform user.
+        val remoteCraftsmanId = craftsmanId.toRemoteCraftsmanId()
+        if (craftsmanId != null && remoteCraftsmanId == null) {
+            return ServiceRequestResult.Error("craftsman_not_registered")
+        }
 
         // The dialog already uploaded the photos under this id, so the row must
         // carry it: a server-generated id would leave the photos filed under a

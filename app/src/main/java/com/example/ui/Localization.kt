@@ -529,6 +529,11 @@ object Localization {
                 "requests_update_body" -> when (lang) { AppLanguage.AR -> "تحديث جديد على طلباتك. افتح التطبيق للاطلاع."; AppLanguage.FR -> "Mise à jour de vos demandes. Ouvrez l'application pour plus de détails."; AppLanguage.EN -> "New update on your requests. Open the app to check." }
                 "request_sent_ok" -> when (lang) { AppLanguage.AR -> "تم إرسال طلب الخدمة إلى الحرفي"; AppLanguage.FR -> "Demande de service envoyée à l'artisan"; AppLanguage.EN -> "Service request sent to the craftsman" }
                 "request_saved_local" -> when (lang) { AppLanguage.AR -> "تم حفظ الطلب محليًا وسيتم إرساله عند توفر الاتصال"; AppLanguage.FR -> "Demande enregistrée localement ; elle sera envoyée dès la disponibilité de la connexion"; AppLanguage.EN -> "Request saved locally and will be sent when the connection is available" }
+                "craftsman_not_registered" -> when (lang) {
+                    AppLanguage.AR -> "هذا الحرفي مضاف إلى دليلك فقط ولا يملك حسابًا في التطبيق. تواصل معه عبر الهاتف أو واتساب."
+                    AppLanguage.FR -> "Cet artisan figure uniquement dans votre répertoire et n'a pas de compte sur l'application. Contactez-le par téléphone ou WhatsApp."
+                    AppLanguage.EN -> "This craftsman is only in your own directory and has no account in the app. Contact him by phone or WhatsApp."
+                }
                 "login_required" -> when (lang) { AppLanguage.AR -> "يجب تسجيل الدخول لإرسال طلب خدمة"; AppLanguage.FR -> "Connexion requise pour envoyer une demande de service"; AppLanguage.EN -> "Sign in is required to send a service request" }
                 "login_success" -> when (lang) { AppLanguage.AR -> "تم تسجيل الدخول بنجاح! مرحباً ${'$'}{name}"; AppLanguage.FR -> "Connexion réussie ! Bienvenue ${'$'}{name}"; AppLanguage.EN -> "Signed in successfully! Welcome ${'$'}{name}" }
                 "client_created_success" -> when (lang) { AppLanguage.AR -> "تم إنشاء حساب الزبون بنجاح! مرحباً ${'$'}{name}"; AppLanguage.FR -> "Compte client créé avec succès ! Bienvenue ${'$'}{name}"; AppLanguage.EN -> "Client account created! Welcome ${'$'}{name}" }
