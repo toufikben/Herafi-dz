@@ -593,6 +593,9 @@ fun HomeScreen(
                                 phone, token, fullName, userType, wilayaCode, categoryKey, whatsapp,
                                 commune, dailyRateDzd, yearsExperience, description, skillsCsv, onResult = onError
                             )
+                        },
+                        onLogin = { email, password, onResult ->
+                            viewModel.loginUser(email, password, onResult)
                         }
                     )
                 }

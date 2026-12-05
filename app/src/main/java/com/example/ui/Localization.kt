@@ -534,6 +534,16 @@ object Localization {
                     AppLanguage.FR -> "Cet artisan figure uniquement dans votre répertoire et n'a pas de compte sur l'application. Contactez-le par téléphone ou WhatsApp."
                     AppLanguage.EN -> "This craftsman is only in your own directory and has no account in the app. Contact him by phone or WhatsApp."
                 }
+                "login_method_phone" -> when (lang) {
+                    AppLanguage.AR -> "الدخول برقم الهاتف"
+                    AppLanguage.FR -> "Connexion par téléphone"
+                    AppLanguage.EN -> "Sign in with phone"
+                }
+                "login_method_email" -> when (lang) {
+                    AppLanguage.AR -> "الدخول بالبريد"
+                    AppLanguage.FR -> "Connexion par e-mail"
+                    AppLanguage.EN -> "Sign in with email"
+                }
                 "login_required" -> when (lang) { AppLanguage.AR -> "يجب تسجيل الدخول لإرسال طلب خدمة"; AppLanguage.FR -> "Connexion requise pour envoyer une demande de service"; AppLanguage.EN -> "Sign in is required to send a service request" }
                 "login_success" -> when (lang) { AppLanguage.AR -> "تم تسجيل الدخول بنجاح! مرحباً ${'$'}{name}"; AppLanguage.FR -> "Connexion réussie ! Bienvenue ${'$'}{name}"; AppLanguage.EN -> "Signed in successfully! Welcome ${'$'}{name}" }
                 "client_created_success" -> when (lang) { AppLanguage.AR -> "تم إنشاء حساب الزبون بنجاح! مرحباً ${'$'}{name}"; AppLanguage.FR -> "Compte client créé avec succès ! Bienvenue ${'$'}{name}"; AppLanguage.EN -> "Client account created! Welcome ${'$'}{name}" }

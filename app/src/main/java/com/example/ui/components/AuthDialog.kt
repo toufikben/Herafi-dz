@@ -56,6 +56,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -124,7 +125,19 @@ fun AuthDialog(
         description: String,
         skillsCsv: String,
         onError: (String?) -> Unit
-    ) -> Unit = { _, _, _, _, _, _, _, _, _, _, _, _, _ -> }
+    ) -> Unit = { _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+    /**
+     * Sign in with an email and password.
+     *
+     * The app already supports registering with an email and a password, and
+     * `loginUser()` existed in the ViewModel, but nothing in this dialog ever
+     * called it: sign-in was phone-OTP only. That left every account that was
+     * created with an email address unable to sign in again — and when the SMS
+     * provider is not configured, phone OTP cannot deliver a code at all, so
+     * nobody could get past this dialog.
+     */
+    onLogin: (email: String, password: String, onResult: (String?) -> Unit) -> Unit =
+        { _, _, onResult -> onResult("error_auth_not_configured") }
 ) {
     var isRegisterMode by remember { mutableStateOf(false) }
     var selectedRole by remember { mutableStateOf("CLIENT") } // "CLIENT" or "CRAFTSMAN"
@@ -134,6 +147,13 @@ fun AuthDialog(
     var phone by remember { mutableStateOf("") }
     var otpToken by remember { mutableStateOf("") }
     var otpRequested by remember { mutableStateOf(false) }
+    // Email sign-in is the alternative to phone OTP. It is a login-only method:
+    // registering still verifies the phone, which is the identity the requests
+    // and reviews are tied to.
+    var loginByEmail by remember { mutableStateOf(false) }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
     var selectedWilayaCode by remember { mutableIntStateOf(16) } // Algiers default
 
     // Craftsman state
@@ -537,42 +557,44 @@ fun AuthDialog(
                             Spacer(modifier = Modifier.height(8.dp))
                         }
 
-                        // PHONE FIELD — Supabase Auth uses E.164 phone numbers.
-                        OutlinedTextField(
-                            value = phone,
-                            onValueChange = {
-                                phone = it.filter { char -> char.isDigit() || char == '+' || char == ' ' || char == '-' }
-                                errorMessageKey = null
-                                if (otpRequested) otpRequested = false
-                            },
-                            label = { Text(Localization.phoneLabel(language)) },
-                            leadingIcon = { Icon(imageVector = Icons.Default.Phone, contentDescription = null) },
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Phone,
-                                imeAction = if (otpRequested) ImeAction.Next else ImeAction.Done
-                            ),
-                            singleLine = true,
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = NavyPrimary,
-                                focusedLabelColor = NavyPrimary
-                            ),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("auth_phone_input")
-                        )
+                        // LOGIN METHOD — email is the working alternative when the
+                        // SMS provider is unavailable, and the only way back in for
+                        // an account created with an email address.
+                        if (!isRegisterMode) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                TextButton(
+                                    onClick = { loginByEmail = false; errorMessageKey = null },
+                                    modifier = Modifier.testTag("login_method_phone")
+                                ) {
+                                    Text(
+                                        text = Localization.Ui.text("login_method_phone", language),
+                                        color = if (!loginByEmail) NavyPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = if (!loginByEmail) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                }
+                                TextButton(
+                                    onClick = { loginByEmail = true; errorMessageKey = null },
+                                    modifier = Modifier.testTag("login_method_email")
+                                ) {
+                                    Text(
+                                        text = Localization.Ui.text("login_method_email", language),
+                                        color = if (loginByEmail) NavyPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = if (loginByEmail) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
 
-                        if (otpRequested) {
-                            Spacer(modifier = Modifier.height(8.dp))
+                        if (!isRegisterMode && loginByEmail) {
                             OutlinedTextField(
-                                value = otpToken,
-                                onValueChange = {
-                                    otpToken = it.filter(Char::isDigit).take(6)
-                                    errorMessageKey = null
-                                },
-                                label = { Text(if (language == AppLanguage.AR) "رمز التحقق" else if (language == AppLanguage.FR) "Code OTP" else "OTP code") },
-                                leadingIcon = { Icon(imageVector = Icons.Default.Lock, contentDescription = null) },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                                value = email,
+                                onValueChange = { email = it.trim(); errorMessageKey = null },
+                                label = { Text(Localization.emailLabel(language)) },
+                                leadingIcon = { Icon(imageVector = Icons.Default.Email, contentDescription = null) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                                 singleLine = true,
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedBorderColor = NavyPrimary,
@@ -581,14 +603,88 @@ fun AuthDialog(
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .testTag("auth_otp_input")
+                                    .testTag("auth_email_input")
                             )
-                            Text(
-                                text = if (language == AppLanguage.AR) "أدخل الرمز المرسل إلى هاتفك" else if (language == AppLanguage.FR) "Saisissez le code envoyé à votre téléphone" else "Enter the code sent to your phone",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 4.dp)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = password,
+                                onValueChange = { password = it; errorMessageKey = null },
+                                label = { Text(Localization.passwordLabel(language)) },
+                                leadingIcon = { Icon(imageVector = Icons.Default.Lock, contentDescription = null) },
+                                trailingIcon = {
+                                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                        Icon(
+                                            imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                            contentDescription = null
+                                        )
+                                    }
+                                },
+                                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                                singleLine = true,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = NavyPrimary,
+                                    focusedLabelColor = NavyPrimary
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("auth_password_input")
                             )
+                        } else {
+                            // PHONE FIELD — Supabase Auth uses E.164 phone numbers.
+                            OutlinedTextField(
+                                value = phone,
+                                onValueChange = {
+                                    phone = it.filter { char -> char.isDigit() || char == '+' || char == ' ' || char == '-' }
+                                    errorMessageKey = null
+                                    if (otpRequested) otpRequested = false
+                                },
+                                label = { Text(Localization.phoneLabel(language)) },
+                                leadingIcon = { Icon(imageVector = Icons.Default.Phone, contentDescription = null) },
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Phone,
+                                    imeAction = if (otpRequested) ImeAction.Next else ImeAction.Done
+                                ),
+                                singleLine = true,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = NavyPrimary,
+                                    focusedLabelColor = NavyPrimary
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("auth_phone_input")
+                            )
+
+                            if (otpRequested) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                OutlinedTextField(
+                                    value = otpToken,
+                                    onValueChange = {
+                                        otpToken = it.filter(Char::isDigit).take(6)
+                                        errorMessageKey = null
+                                    },
+                                    label = { Text(if (language == AppLanguage.AR) "رمز التحقق" else if (language == AppLanguage.FR) "Code OTP" else "OTP code") },
+                                    leadingIcon = { Icon(imageVector = Icons.Default.Lock, contentDescription = null) },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                                    singleLine = true,
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = NavyPrimary,
+                                        focusedLabelColor = NavyPrimary
+                                    ),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("auth_otp_input")
+                                )
+                                Text(
+                                    text = if (language == AppLanguage.AR) "أدخل الرمز المرسل إلى هاتفك" else if (language == AppLanguage.FR) "Saisissez le code envoyé à votre téléphone" else "Enter the code sent to your phone",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 4.dp)
+                                )
+                            }
                         }
 
                         // CRAFTSMAN SPECIFIC EXTRA FIELDS
@@ -805,6 +901,24 @@ fun AuthDialog(
                         onClick = {
                             if (isSubmitting) return@Button
                             errorMessageKey = null
+                            if (!isRegisterMode && loginByEmail) {
+                                // Email sign-in: no OTP step, the password is the
+                                // credential the account was created with.
+                                if (email.isBlank()) {
+                                    errorMessageKey = "error_invalid_email"
+                                    return@Button
+                                }
+                                if (password.isBlank()) {
+                                    errorMessageKey = "error_password_empty"
+                                    return@Button
+                                }
+                                isSubmitting = true
+                                onLogin(email.trim(), password) { err ->
+                                    errorMessageKey = err
+                                    isSubmitting = false
+                                }
+                                return@Button
+                            }
                             isSubmitting = true
                             val onError: (String?) -> Unit = { err ->
                                 errorMessageKey = err
@@ -844,6 +958,8 @@ fun AuthDialog(
                         Text(
                             text = if (isSubmitting) {
                                 if (language == AppLanguage.AR) Localization.Ui.text("sending_button", language) else "Envoi en cours..."
+                            } else if (!isRegisterMode && loginByEmail) {
+                                Localization.loginButton(language)
                             } else if (!otpRequested) {
                                 if (language == AppLanguage.AR) "إرسال رمز التحقق" else if (language == AppLanguage.FR) "Envoyer le code OTP" else "Send OTP code"
                             } else if (isRegisterMode) {
