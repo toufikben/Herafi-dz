@@ -36,6 +36,18 @@ interface ServiceRequestDao {
     suspend fun getPendingForCustomer(customerId: String): List<ServiceRequestEntity>
 
     /**
+     * Requests that still owe a photo, whatever their sync state.
+     *
+     * `syncPendingRequests()` marks a row `synced` the moment the request is on
+     * the server, including when a photo upload failed and was written to
+     * `pendingPhotoPaths`. The query above then excludes that row forever, so
+     * the request keeps fewer photos than the customer attached. This is the
+     * only query that can find it again.
+     */
+    @Query("SELECT * FROM service_requests WHERE customerId = :customerId AND pendingPhotoPaths != '[]' AND remoteId IS NOT NULL")
+    suspend fun getRowsOwingPhotos(customerId: String): List<ServiceRequestEntity>
+
+    /**
      * The craftsman inbox, read from the local cache.
      *
      * A refresh is what writes these rows; reading them back must not need a
@@ -79,4 +91,14 @@ interface ServiceRequestDao {
 
     @Query("UPDATE service_requests SET pendingPhotoPaths = :paths, updatedAt = :updatedAt WHERE id = :localId")
     suspend fun updatePendingPhotoPaths(localId: String, paths: String, updatedAt: Long)
+
+    /**
+     * Replaces both photo columns for a request that already reached the server.
+     *
+     * `imageUrls` is server-owned and must mirror what the PATCH sent; the
+     * retry queue holds only the files that still failed. Writing the two
+     * together keeps the row consistent if the process dies mid-sync.
+     */
+    @Query("UPDATE service_requests SET imageUrls = :imageUrls, pendingPhotoPaths = :paths, updatedAt = :updatedAt WHERE id = :localId")
+    suspend fun updatePhotos(localId: String, imageUrls: String, paths: String, updatedAt: Long)
 }

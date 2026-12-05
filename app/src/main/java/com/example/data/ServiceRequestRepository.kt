@@ -339,7 +339,66 @@ class ServiceRequestRepository(
                 dao.markSyncState(localRequest.id, ServiceRequestEntity.SYNC_FAILED, System.currentTimeMillis())
             }
         }
+        // Rows that are already synced can still owe a photo; walk them too.
+        runCatching { retryPendingPhotos() }
         return syncedCount
+    }
+
+    /**
+     * Uploads photos still owed by requests the server already has.
+     *
+     * This is the path `syncPendingRequests()` cannot cover: once the request
+     * itself is accepted the row is `synced`, and the pending/failed filter
+     * never returns it again. A photo whose upload failed offline stayed queued
+     * forever and the request reached the customer's list with fewer photos than
+     * were attached — `updateServiceRequestImages()` existed on the API but no
+     * code ever called it.
+     *
+     * Uploads are sent to the server as a PATCH (never a create) and the row is
+     * updated in one shot so a crash cannot leave `imageUrls` and the retry
+     * queue disagreeing.
+     */
+    suspend fun retryPendingPhotos(): Int {
+        val customerId = userRepository.getCurrentUserId() ?: return 0
+        val api = SupabaseApiProvider.create(userRepository.getSupabaseAccessToken()) ?: return 0
+        var uploaded = 0
+        dao.getRowsOwingPhotos(customerId).forEach { localRequest ->
+            val remoteId = localRequest.remoteId ?: return@forEach
+            runCatching {
+                val failedFiles = localRequest.pendingPhotoPathsList().map { File(it) }
+                if (failedFiles.isEmpty()) return@forEach
+                val (newUrls, stillFailedFiles) = storage.uploadPendingFiles(failedFiles, localRequest.id)
+                if (newUrls.isNotEmpty()) {
+                    val merged = runCatching {
+                        val existing: List<String> =
+                            moshiStringList().fromJson(localRequest.imageUrls) ?: emptyList()
+                        (existing + newUrls).take(MAX_PHOTOS)
+                    }.getOrDefault(newUrls.take(MAX_PHOTOS))
+                    // The row already exists on the server; patching is the only
+                    // correct write. A create would collide on the primary key.
+                    api.updateServiceRequestImages(
+                        requestId = "eq.$remoteId",
+                        body = com.example.data.remote.UpdateServiceRequestImagesBody(merged)
+                    )
+                    uploaded++
+                }
+                dao.updatePhotos(
+                    localId = localRequest.id,
+                    imageUrls = moshiStringList().toJson(
+                        runCatching {
+                            val existing: List<String> =
+                                moshiStringList().fromJson(localRequest.imageUrls) ?: emptyList()
+                            (existing + newUrls).take(MAX_PHOTOS)
+                        }.getOrDefault(newUrls.take(MAX_PHOTOS))
+                    ),
+                    paths = moshiStringList().toJson(stillFailedFiles.map { it.absolutePath }),
+                    updatedAt = System.currentTimeMillis()
+                )
+            }.onFailure {
+                // Keep the queue; the next pass will retry.
+            }
+        }
+        return uploaded
     }
 
     suspend fun createRequest(
