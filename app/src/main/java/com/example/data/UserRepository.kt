@@ -174,6 +174,10 @@ class UserRepository(
                 return AuthResult.Error(classifySignInError(throwable))
             }
             val remoteUser = remote.user ?: return AuthResult.Error("error_user_not_found")
+            // Store the new session before reading anything else: the API client
+            // prefers the live stored token, so with the previous account's token
+            // still in place the profile read was authorized as the wrong user.
+            saveSession(remoteUser.id, remote.accessToken, remote.refreshToken)
             val serverRole = fetchServerProfileRole(remote.accessToken, remoteUser.id)
             val user = mergeRemoteUser(
                 remoteUser = remoteUser,
@@ -184,7 +188,6 @@ class UserRepository(
                 fallbackWilaya = 16,
                 serverProfileRole = serverRole
             )
-            saveSession(user.id, remote.accessToken, remote.refreshToken)
             ensureRemoteProfile(user)
             return AuthResult.Success(user)
         }
@@ -227,6 +230,9 @@ class UserRepository(
             authApi.verifySmsOtp(SupabaseVerifyOtpRequest(phone = normalizedPhone, token = token))
         }.getOrElse { throwable -> return AuthResult.Error(classifyAuthError(throwable, isSignIn = true)) }
         val remoteUser = remote.user ?: return AuthResult.Error("error_auth_unknown")
+        // Same ordering as the email path: the session must be the new one
+        // before the profile read, or it is authorized as the previous account.
+        saveSession(remoteUser.id, remote.accessToken, remote.refreshToken)
         val serverRole = fetchServerProfileRole(remote.accessToken, remoteUser.id)
         val user = mergeRemoteUser(
             remoteUser = remoteUser,
@@ -237,7 +243,6 @@ class UserRepository(
             fallbackWilaya = wilayaCode,
             serverProfileRole = serverRole
         )
-        saveSession(user.id, remote.accessToken, remote.refreshToken)
         ensureRemoteProfile(user)
         return AuthResult.Success(user)
     }
@@ -299,7 +304,11 @@ class UserRepository(
     private suspend fun fetchServerProfileRole(accessToken: String?, userId: String): String? =
         runCatching {
             com.example.data.remote.SupabaseApiProvider.create(accessToken)
-                ?.getProfiles(id = "eq.$userId", select = "role")
+                // `id` must be selected too: `RemoteProfile.id` has no default,
+                // so a `select=role` payload fails Moshi decoding with
+                // "Required value 'id' missing" and the role silently fell back
+                // to CLIENT — a craftsman signing in by email became a customer.
+                ?.getProfiles(id = "eq.$userId", select = "id,role")
                 ?.firstOrNull()
                 ?.role
         }.getOrNull()?.takeIf { it.isNotBlank() }
