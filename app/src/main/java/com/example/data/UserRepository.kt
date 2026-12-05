@@ -174,13 +174,15 @@ class UserRepository(
                 return AuthResult.Error(classifySignInError(throwable))
             }
             val remoteUser = remote.user ?: return AuthResult.Error("error_user_not_found")
+            val serverRole = fetchServerProfileRole(remote.accessToken, remoteUser.id)
             val user = mergeRemoteUser(
                 remoteUser = remoteUser,
                 fallbackEmail = trimmedEmail,
                 fallbackName = trimmedEmail.substringBefore("@"),
                 fallbackType = "CLIENT",
                 fallbackPhone = "",
-                fallbackWilaya = 16
+                fallbackWilaya = 16,
+                serverProfileRole = serverRole
             )
             saveSession(user.id, remote.accessToken, remote.refreshToken)
             ensureRemoteProfile(user)
@@ -225,13 +227,15 @@ class UserRepository(
             authApi.verifySmsOtp(SupabaseVerifyOtpRequest(phone = normalizedPhone, token = token))
         }.getOrElse { throwable -> return AuthResult.Error(classifyAuthError(throwable, isSignIn = true)) }
         val remoteUser = remote.user ?: return AuthResult.Error("error_auth_unknown")
+        val serverRole = fetchServerProfileRole(remote.accessToken, remoteUser.id)
         val user = mergeRemoteUser(
             remoteUser = remoteUser,
             fallbackEmail = "$normalizedPhone@phone.herafi.local",
             fallbackName = fullName.trim().ifBlank { normalizedPhone },
             fallbackType = userType,
             fallbackPhone = normalizedPhone,
-            fallbackWilaya = wilayaCode
+            fallbackWilaya = wilayaCode,
+            serverProfileRole = serverRole
         )
         saveSession(user.id, remote.accessToken, remote.refreshToken)
         ensureRemoteProfile(user)
@@ -249,20 +253,35 @@ class UserRepository(
         fallbackName: String,
         fallbackType: String,
         fallbackPhone: String,
-        fallbackWilaya: Int
+        fallbackWilaya: Int,
+        /**
+         * The role the server profile actually holds, when it could be read.
+         *
+         * Without this the type came from `user_metadata` or the caller's
+         * default, and `loginUser()` passed `"CLIENT"`: a craftsman who signed
+         * in by email was treated as a customer and `ensureRemoteProfile()`
+         * then rewrote his server profile to `role = customer`.
+         */
+        serverProfileRole: String? = null
     ): UserEntity {
         val metadata = remoteUser.userMetadata.orEmpty()
+        val existing = userDao.getUserById(remoteUser.id)
+        val resolvedType = UserTypeResolution.resolve(
+            serverProfileRole = serverProfileRole,
+            metadataType = metadata["user_type"],
+            existingLocalType = existing?.userType,
+            fallback = fallbackType
+        )
         val merged = UserEntity(
             id = remoteUser.id,
             fullName = metadata["full_name"]?.takeIf { it.isNotBlank() } ?: fallbackName,
             email = remoteUser.email?.takeIf { it.isNotBlank() } ?: fallbackEmail,
             passwordHash = "",
             passwordSalt = "",
-            userType = metadata["user_type"]?.takeIf { it.isNotBlank() } ?: fallbackType,
+            userType = resolvedType,
             phone = metadata["phone"]?.takeIf { it.isNotBlank() } ?: fallbackPhone,
             wilayaCode = metadata["wilaya_code"]?.toIntOrNull() ?: fallbackWilaya
         )
-        val existing = userDao.getUserById(remoteUser.id)
         val finalUser = if (existing == null) merged else merged.copy(
             passwordHash = existing.passwordHash,
             passwordSalt = existing.passwordSalt
@@ -270,6 +289,20 @@ class UserRepository(
         userDao.insertUser(finalUser)
         return finalUser
     }
+
+    /**
+     * Reads the role the account already has on the server.
+     *
+     * Returns null when the row is unreadable; the caller then falls back to the
+     * metadata and the local row rather than inventing a role.
+     */
+    private suspend fun fetchServerProfileRole(accessToken: String?, userId: String): String? =
+        runCatching {
+            com.example.data.remote.SupabaseApiProvider.create(accessToken)
+                ?.getProfiles(id = "eq.$userId", select = "role")
+                ?.firstOrNull()
+                ?.role
+        }.getOrNull()?.takeIf { it.isNotBlank() }
 
     private fun normalizePhone(phone: String): String? {
         val value = phone.trim().replace(" ", "").replace("-", "")
