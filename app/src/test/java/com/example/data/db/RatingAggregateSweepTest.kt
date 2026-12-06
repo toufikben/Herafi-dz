@@ -28,22 +28,21 @@ import java.io.File
  */
 class RatingAggregateSweepTest {
 
-    private fun sqlFile(name: String): File =
-        listOf(
-            File("../supabase/$name"),
-            File("supabase/$name"),
-            File("$name")
-        ).firstOrNull { it.isFile }
-            ?: error("cannot locate $name from ${File(".").absolutePath}")
-
-    /** The most recent definition of the sweep, wherever it lives. */
+    /** The most recent migration that defines the sweep. */
     private fun sweepSource(): String {
-        val candidates = listOf(
-            "migrations/027_rating_sweep_covers_empty_accounts.sql",
-            "schema.sql"
-        ).map(::sqlFile).filter { it.isFile }
-        assertTrue("the sweep must be defined in one of $candidates", candidates.isNotEmpty())
-        return candidates.joinToString("\n") { it.readText() }
+        val dir = listOf(File("../supabase/migrations"), File("supabase/migrations"), File("migrations"))
+            .firstOrNull { it.isDirectory }
+            ?: error("cannot locate supabase/migrations from ${File(".").absolutePath}")
+        val defining = dir.listFiles { f: File -> f.extension == "sql" }
+            ?.sortedBy { it.name }
+            ?.filter { it.readText().contains("function public.refresh_revealed_ratings") }
+            ?: emptyList()
+        assertTrue(
+            "a migration must define public.refresh_revealed_ratings, found none in $dir",
+            defining.isNotEmpty()
+        )
+        // The last definition wins: a later migration overrides an earlier one.
+        return defining.last().readText()
     }
 
     @Test
