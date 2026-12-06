@@ -232,7 +232,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
             SortOption.MOST_REVIEWS -> result.sortedByDescending { it.ratingCount }
             SortOption.NEAREST -> result.sortedBy { it.distanceKmSimulated }
-            SortOption.PRICE_LOW -> result.sortedBy { it.dailyRateDzd }
         }
     }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
@@ -748,7 +747,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         categoryKey: String,
         whatsapp: String,
         commune: String,
-        dailyRateDzd: Int,
         yearsExperience: Int,
         description: String,
         skillsCsv: String,
@@ -767,7 +765,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             whatsapp = whatsapp,
                             wilayaCode = wilayaCode,
                             commune = commune,
-                            dailyRateDzd = dailyRateDzd,
                             yearsExperience = yearsExperience,
                             description = description,
                             skillsCsv = skillsCsv
@@ -872,7 +869,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         whatsapp: String,
         wilayaCode: Int,
         commune: String,
-        dailyRateDzd: Int,
         yearsExperience: Int,
         description: String,
         skillsCsv: String,
@@ -891,7 +887,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         whatsapp = whatsapp,
                         wilayaCode = wilayaCode,
                         commune = commune,
-                        dailyRateDzd = dailyRateDzd,
                         yearsExperience = yearsExperience,
                         description = description,
                         skillsCsv = skillsCsv
@@ -929,7 +924,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         whatsapp = whatsapp,
                         wilayaCode = wilayaCode,
                         commune = commune,
-                        dailyRateDzd = dailyRateDzd,
                         yearsExperience = yearsExperience,
                         description = description,
                         skillsCsv = skillsCsv
@@ -1088,7 +1082,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 phone = local.phone,
                 whatsapp = local.whatsapp.ifBlank { local.phone },
                 description = local.description,
-                daily_rate_dzd = local.dailyRateDzd,
                 years_experience = local.yearsExperience,
                 skills_csv = local.skillsCsv,
                 status = if (available) "published" else "pending",
@@ -1151,7 +1144,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 phone = newPhone,
                 wilayaCode = AlgeriaWilayas.normalizeCode(edit.wilayaCode),
                 commune = edit.commune,
-                dailyRateDzd = edit.dailyRateDzd.coerceIn(0, 10_000_000),
                 description = edit.description,
                 available = local.isAvailable
             )
@@ -1165,7 +1157,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 phone = newPhone,
                 whatsapp = local.whatsapp.ifBlank { newPhone },
                 description = edit.description,
-                daily_rate_dzd = edit.dailyRateDzd.coerceIn(0, 10_000_000),
                 years_experience = local.yearsExperience,
                 skills_csv = local.skillsCsv,
                 status = if (local.isAvailable) "published" else "pending",
@@ -1202,7 +1193,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     phone = local.phone,
                     whatsapp = local.whatsapp.ifBlank { null },
                     description = local.description,
-                    daily_rate_dzd = local.dailyRateDzd,
                     years_experience = local.yearsExperience,
                     skills_csv = local.skillsCsv,
                     status = "pending",
@@ -1277,7 +1267,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         whatsapp: String,
         wilayaCode: Int,
         commune: String,
-        dailyRateDzd: Int,
         yearsExperience: Int,
         description: String,
         skillsCsv: String
@@ -1290,7 +1279,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 whatsapp = whatsapp,
                 wilayaCode = wilayaCode,
                 commune = commune,
-                dailyRateDzd = dailyRateDzd,
                 yearsExperience = yearsExperience,
                 description = description,
                 skillsCsv = skillsCsv

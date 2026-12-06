@@ -21,7 +21,6 @@ class CraftsmanProfileEditTest {
         name: String = "Brahim",
         phone: String = "0550112233",
         commune: String = "Ouargla Centre",
-        dailyRate: Int = 4500,
         description: String = "Plombier depuis 12 ans"
     ) = CraftsmanEntity(
         id = "c1",
@@ -33,7 +32,6 @@ class CraftsmanProfileEditTest {
         commune = commune,
         ratingScore = 8.5,
         ratingCount = 3,
-        dailyRateDzd = dailyRate,
         description = description
     )
 
@@ -66,7 +64,6 @@ class CraftsmanProfileEditTest {
             name = "Brahim",
             phone = "0550112233",
             commune = "Ouargla Centre",
-            dailyRate = 4500,
             description = "Plombier depuis 12 ans"
         )
         val initial = CraftsmanProfileEdit.initial(source)
@@ -74,7 +71,6 @@ class CraftsmanProfileEditTest {
         assertEquals(source.name, initial.name)
         assertEquals(source.phone, initial.phone)
         assertEquals(source.commune, initial.commune)
-        assertEquals(source.dailyRateDzd, initial.dailyRateDzd)
         assertEquals(source.description, initial.description)
     }
 
@@ -108,7 +104,6 @@ class CraftsmanProfileEditTest {
         assertEquals("", initial.phone)
         assertEquals("", initial.commune)
         assertEquals("", initial.description)
-        assertEquals(0, initial.dailyRateDzd)
         assertEquals("a new listing defaults to Algiers", 16, initial.wilayaCode)
     }
 

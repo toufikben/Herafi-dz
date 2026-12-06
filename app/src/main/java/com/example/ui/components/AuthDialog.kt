@@ -22,7 +22,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.AttachMoney
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.CheckCircle
@@ -105,7 +104,6 @@ fun AuthDialog(
         categoryKey: String,
         whatsapp: String,
         commune: String,
-        dailyRateDzd: Int,
         yearsExperience: Int,
         description: String,
         skillsCsv: String,
@@ -120,12 +118,11 @@ fun AuthDialog(
         whatsapp: String,
         wilayaCode: Int,
         commune: String,
-        dailyRateDzd: Int,
         yearsExperience: Int,
         description: String,
         skillsCsv: String,
         onError: (String?) -> Unit
-    ) -> Unit = { _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
+    ) -> Unit = { _, _, _, _, _, _, _, _, _, _, _, _ -> },
     /**
      * Creates a customer account with an email and a password.
      *
@@ -181,7 +178,6 @@ fun AuthDialog(
     var selectedCategoryKey by remember { mutableStateOf(TradeCategories.PLUMBER.key) }
     var whatsapp by remember { mutableStateOf("") }
     var commune by remember { mutableStateOf("") }
-    var dailyRateDzd by remember { mutableStateOf("3000") }
     var yearsExperience by remember { mutableStateOf("5") }
     var description by remember { mutableStateOf("") }
     var skillsCsv by remember { mutableStateOf("") }
@@ -897,33 +893,18 @@ fun AuthDialog(
 
                             Spacer(modifier = Modifier.height(8.dp))
 
-                            // DAILY RATE & YEARS EXPERIENCE
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OutlinedTextField(
-                                    value = dailyRateDzd,
-                                    onValueChange = { dailyRateDzd = it },
-                                    label = { Text(Localization.dailyRateLabel(language)) },
-                                    leadingIcon = { Icon(imageVector = Icons.Default.AttachMoney, contentDescription = null) },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                                    singleLine = true,
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.weight(1f).testTag("craftsman_rate_input")
-                                )
-
-                                OutlinedTextField(
-                                    value = yearsExperience,
-                                    onValueChange = { yearsExperience = it },
-                                    label = { Text(Localization.experienceLabel(language)) },
-                                    leadingIcon = { Icon(imageVector = Icons.Default.Badge, contentDescription = null) },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-                                    singleLine = true,
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.weight(1f).testTag("craftsman_exp_input")
-                                )
-                            }
+                            // YEARS EXPERIENCE (the price was removed: the platform
+                            // does not quote, so a published rate misleads users)
+                            OutlinedTextField(
+                                value = yearsExperience,
+                                onValueChange = { yearsExperience = it },
+                                label = { Text(Localization.experienceLabel(language)) },
+                                leadingIcon = { Icon(imageVector = Icons.Default.Badge, contentDescription = null) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth().testTag("craftsman_exp_input")
+                            )
 
                             Spacer(modifier = Modifier.height(8.dp))
 
@@ -999,7 +980,6 @@ fun AuthDialog(
                                         whatsapp.ifBlank { phone },
                                         selectedWilayaCode,
                                         commune,
-                                        dailyRateDzd.toIntOrNull() ?: 0,
                                         yearsExperience.toIntOrNull() ?: 0,
                                         description,
                                         skillsCsv,
@@ -1055,7 +1035,6 @@ fun AuthDialog(
                                     selectedCategoryKey,
                                     if (whatsapp.isBlank()) phone else whatsapp,
                                     commune,
-                                    dailyRateDzd.toIntOrNull() ?: 3000,
                                     yearsExperience.toIntOrNull() ?: 5,
                                     description,
                                     skillsCsv,

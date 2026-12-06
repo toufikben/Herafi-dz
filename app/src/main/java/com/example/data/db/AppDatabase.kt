@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [CraftsmanEntity::class, ReviewEntity::class, BookmarkEntity::class, UserEntity::class, ServiceRequestEntity::class, CustomerReviewEntity::class],
-    version = 14,
+    version = 15,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -192,6 +192,78 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // The price was removed from the product: the app never shows or
+                // sends one, and a published rate made customers compare quotes
+                // the platform cannot honour. SQLite DROP COLUMN needs 3.35 (not
+                // available on older Android), so the table is rebuilt. Room
+                // validates the table, and the craftsmen entity declares no
+                // indices, so the rebuild creates none.
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS craftsmen_new (
+                        id TEXT NOT NULL,
+                        name TEXT NOT NULL,
+                        categoryKey TEXT NOT NULL,
+                        phone TEXT NOT NULL,
+                        whatsapp TEXT NOT NULL,
+                        wilayaCode INTEGER NOT NULL,
+                        commune TEXT NOT NULL,
+                        ratingScore REAL NOT NULL,
+                        ratingCount INTEGER NOT NULL,
+                        isVerified INTEGER NOT NULL,
+                        yearsExperience INTEGER NOT NULL,
+                        description TEXT NOT NULL,
+                        skillsCsv TEXT NOT NULL,
+                        isAvailable INTEGER NOT NULL,
+                        avatarIndex INTEGER NOT NULL,
+                        isUserCreated INTEGER NOT NULL,
+                        distanceKmSimulated REAL NOT NULL,
+                        ownerId TEXT,
+                        PRIMARY KEY(id)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    INSERT INTO craftsmen_new (
+                        id, name, categoryKey, phone, whatsapp, wilayaCode, commune,
+                        ratingScore, ratingCount, isVerified, yearsExperience,
+                        description, skillsCsv, isAvailable, avatarIndex,
+                        isUserCreated, distanceKmSimulated, ownerId
+                    ) SELECT
+                        id, name, categoryKey, phone, whatsapp, wilayaCode, commune,
+                        ratingScore, ratingCount, isVerified, yearsExperience,
+                        description, skillsCsv, isAvailable, avatarIndex,
+                        isUserCreated, distanceKmSimulated, ownerId
+                    FROM craftsmen
+                    """.trimIndent()
+                )
+                db.execSQL("DROP TABLE craftsmen")
+                db.execSQL("ALTER TABLE craftsmen_new RENAME TO craftsmen")
+                // DROP TABLE took the indices with it, which is exactly what this
+                // needs: migrations 6→11 had created the rating index DESC, and
+                // Room compares an index's sort order too, so keeping them would
+                // fail validation against the plain indices the entity declares.
+                // Recreating them here makes the migrated table identical to the
+                // one a fresh install generates.
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS craftsmen_category_idx ON craftsmen(categoryKey)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS craftsmen_wilaya_idx ON craftsmen(wilayaCode)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS craftsmen_rating_idx ON craftsmen(ratingScore)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS craftsmen_owner_idx ON craftsmen(ownerId)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS craftsmen_available_idx ON craftsmen(isAvailable, ratingScore)")
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -202,7 +274,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "herafi_dz_database.db"
                 )
-                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
+                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
                     .build()
                 INSTANCE = instance
                 instance

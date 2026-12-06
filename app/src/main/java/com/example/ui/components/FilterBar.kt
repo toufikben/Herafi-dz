@@ -278,7 +278,6 @@ fun FilterBar(
                                 SortOption.HIGHEST_RATED -> Localization.highestRated(selectedLanguage)
                                 SortOption.MOST_REVIEWS -> Localization.mostReviews(selectedLanguage)
                                 SortOption.NEAREST -> Localization.nearestProximity(selectedLanguage)
-                                SortOption.PRICE_LOW -> Localization.lowestPrice(selectedLanguage)
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
@@ -305,7 +304,6 @@ fun FilterBar(
                                         SortOption.HIGHEST_RATED -> Localization.highestRated(selectedLanguage)
                                         SortOption.MOST_REVIEWS -> Localization.mostReviews(selectedLanguage)
                                         SortOption.NEAREST -> Localization.nearestProximity(selectedLanguage)
-                                        SortOption.PRICE_LOW -> Localization.lowestPrice(selectedLanguage)
                                     },
                                     fontWeight = if (option == selectedSortOption) FontWeight.Bold else FontWeight.Normal
                                 )

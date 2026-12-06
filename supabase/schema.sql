@@ -48,7 +48,6 @@ create table if not exists public.craftsmen (
     phone text not null check (char_length(phone) between 8 and 30),
     whatsapp text check (whatsapp is null or char_length(whatsapp) <= 30),
     description text not null default '' check (char_length(description) <= 2000),
-    daily_rate_dzd integer check (daily_rate_dzd is null or daily_rate_dzd between 0 and 100000000),
     years_experience integer not null default 0 check (years_experience between 0 and 80),
     skills_csv text not null default '' check (char_length(skills_csv) <= 500),
     is_verified boolean not null default false,
