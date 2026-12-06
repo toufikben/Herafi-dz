@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -85,7 +86,10 @@ fun ServiceRequestsDialog(
                         modifier = Modifier.padding(vertical = 24.dp)
                     )
                 } else {
-                    LazyColumn(modifier = Modifier.height(360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // heightIn, not height: with one request the fixed 360dp
+                    // list left a blank block above Close, and on a short
+                    // screen the dialog could not shrink.
+                    LazyColumn(modifier = Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(requests, key = { it.id }) { request ->
                             RequestRow(request, language, onRetry, isCraftsman, onUpdateStatus, onRateCraftsman, onRateCustomer, reviewedRequestIds)
                         }
