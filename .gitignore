@@ -25,3 +25,5 @@ my-upload-key.jks
 apk/
 evidence/herafi-p2/*.png
 evidence/herafi-p2/*.xml
+
+dist/

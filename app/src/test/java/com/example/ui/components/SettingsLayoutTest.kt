@@ -92,4 +92,26 @@ class SettingsLayoutTest {
             file.indexOf("craftsmanClientHint", craftsman) > elseAt
         )
     }
+
+    @Test
+    fun `the craftsman form stacks its fields and sizes the description`() {
+        val file = source()
+        val start = file.indexOf("private fun CraftsmanSection(")
+        assertTrue("CraftsmanSection must exist", start > 0)
+        val end = file.indexOf("private fun AppearanceSection(", start)
+        val body = file.substring(start, end)
+        assertFalse(
+            "wilaya and commune used to share one row, truncating both on a 360dp phone",
+            body.contains("modifier = Modifier.weight(1f)")
+        )
+        assertFalse(
+            "a fixed 70dp description box cuts the third line at a large font scale",
+            body.contains("height(70.dp)")
+        )
+        assertTrue("the description needs room for its lines", body.contains("minLines = 3"))
+        assertTrue(
+            "the phone field should offer the phone keyboard",
+            body.contains("keyboardType = KeyboardType.Phone")
+        )
+    }
 }

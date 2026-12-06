@@ -248,6 +248,7 @@ private fun AccountSection(
         placeholder = { Text(Localization.newPasswordPlaceholder(language)) },
         singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         modifier = Modifier.fillMaxWidth()
     )
     Spacer(modifier = Modifier.height(8.dp))
@@ -257,6 +258,7 @@ private fun AccountSection(
         label = { Text(Localization.confirmPasswordLabel(language)) },
         singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         modifier = Modifier.fillMaxWidth()
     )
 
@@ -456,58 +458,63 @@ private fun CraftsmanSection(
         onValueChange = { phone = it },
         label = { Text(Localization.phoneFieldLabel(language)) },
         singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
         modifier = Modifier.fillMaxWidth()
     )
     Spacer(modifier = Modifier.height(8.dp))
 
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        ExposedDropdownMenuBox(
+    // Stacked, not side by side: two fields sharing one row left the wilaya
+    // name and the commune label truncated on a 360dp phone, and the floating
+    // labels collided as soon as the value was longer than a few characters.
+    ExposedDropdownMenuBox(
+        expanded = wilayaExpanded,
+        onExpandedChange = { wilayaExpanded = it },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        TextField(
+            value = AlgeriaWilayas.nameForCode(wilayaCode, language),
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(Localization.wilayaFieldLabel(language)) },
+            modifier = Modifier
+                .menuAnchor()
+                .fillMaxWidth(),
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = wilayaExpanded) },
+            colors = ExposedDropdownMenuDefaults.textFieldColors(),
+            textStyle = MaterialTheme.typography.bodyMedium
+        )
+        ExposedDropdownMenu(
             expanded = wilayaExpanded,
-            onExpandedChange = { wilayaExpanded = it },
-            modifier = Modifier.weight(1f)
+            onDismissRequest = { wilayaExpanded = false }
         ) {
-            TextField(
-                value = AlgeriaWilayas.nameForCode(wilayaCode, language),
-                onValueChange = {},
-                readOnly = true,
-                label = { Text(Localization.wilayaFieldLabel(language)) },
-                modifier = Modifier.menuAnchor(),
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = wilayaExpanded) },
-                colors = ExposedDropdownMenuDefaults.textFieldColors(),
-                textStyle = MaterialTheme.typography.bodyMedium
-            )
-            ExposedDropdownMenu(
-                expanded = wilayaExpanded,
-                onDismissRequest = { wilayaExpanded = false }
-            ) {
-                // Driven by the list itself: the list holds 69 wilayas, and an
-                // old hard-coded range of 1..58 silently hid eleven of them.
-                AlgeriaWilayas.list.forEach { wilaya ->
-                    DropdownMenuItem(
-                        text = { Text(AlgeriaWilayas.getNameForLanguage(wilaya, language)) },
-                        onClick = {
-                            wilayaCode = wilaya.code
-                            wilayaExpanded = false
-                        }
-                    )
-                }
+            // Driven by the list itself: the list holds 69 wilayas, and an
+            // old hard-coded range of 1..58 silently hid eleven of them.
+            AlgeriaWilayas.list.forEach { wilaya ->
+                DropdownMenuItem(
+                    text = { Text(AlgeriaWilayas.getNameForLanguage(wilaya, language)) },
+                    onClick = {
+                        wilayaCode = wilaya.code
+                        wilayaExpanded = false
+                    }
+                )
             }
         }
-        Spacer(modifier = Modifier.width(8.dp))
-        OutlinedTextField(
-            value = commune,
-            onValueChange = { commune = it },
-            label = { Text(Localization.communeFieldLabel(language)) },
-            singleLine = true,
-            modifier = Modifier.weight(1f)
-        )
     }
+    Spacer(modifier = Modifier.height(8.dp))
+    OutlinedTextField(
+        value = commune,
+        onValueChange = { commune = it },
+        label = { Text(Localization.communeFieldLabel(language)) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth()
+    )
     Spacer(modifier = Modifier.height(8.dp))
     OutlinedTextField(
         value = dailyRate,
         onValueChange = { dailyRate = it },
         label = { Text(Localization.dailyRateOptionalLabel(language)) },
         singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = Modifier.fillMaxWidth()
     )
     Spacer(modifier = Modifier.height(8.dp))
@@ -515,8 +522,11 @@ private fun CraftsmanSection(
         value = description,
         onValueChange = { description = it },
         label = { Text(Localization.professionalDescriptionLabel(language)) },
-        modifier = Modifier.fillMaxWidth().height(70.dp),
-        maxLines = 3
+        // minLines instead of a fixed height: at a large font scale the 70dp
+        // box cut the third line in half.
+        minLines = 3,
+        maxLines = 6,
+        modifier = Modifier.fillMaxWidth()
     )
 
     Spacer(modifier = Modifier.height(12.dp))
