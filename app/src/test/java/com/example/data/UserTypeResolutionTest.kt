@@ -1,6 +1,7 @@
 package com.example.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -66,14 +67,47 @@ class UserTypeResolutionTest {
     }
 
     @Test
-    fun `the sign-in paths read the role before merging`() {
-        val repo = java.io.File("src/main/java/com/example/data/UserRepository.kt").let { f ->
-            listOf(
-                f,
-                java.io.File("../app/src/main/java/com/example/data/UserRepository.kt"),
-                java.io.File("app/src/main/java/com/example/data/UserRepository.kt")
-            ).first { it.exists() }.readText()
+    fun `the profile read selects the required id`() {
+        val repo = sourceRaw()
+        assertTrue(
+            "RemoteProfile.id has no default, so a select without it fails Moshi " +
+                "decoding and the role silently fell back to CLIENT",
+            repo.contains("select = \"id,role\"")
+        )
+    }
+
+    @Test
+    fun `the session is stored before the server role is read`() {
+        val repo = sourceRaw()
+        for (fn in listOf("suspend fun loginUser(", "suspend fun verifyPhoneOtp(")) {
+            val start = repo.indexOf(fn)
+            assertTrue("$fn must exist", start > 0)
+            val end = repo.indexOf("\n    }", start)
+            val body = repo.substring(start, if (end < 0) repo.length else end)
+            val save = body.indexOf("saveSession(remoteUser.id")
+            val fetch = body.indexOf("fetchServerProfileRole(")
+            assertTrue("$fn must store the new session", save > 0)
+            assertTrue("$fn must read the server role", fetch > 0)
+            assertTrue(
+                "$fn must store the session first: the API client prefers the live " +
+                    "token, so reading first authorizes the request as the previous account",
+                save < fetch
+            )
         }
+    }
+
+    private fun sourceRaw(): String {
+        val candidates = listOf(
+            java.io.File("src/main/java/com/example/data/UserRepository.kt"),
+            java.io.File("../app/src/main/java/com/example/data/UserRepository.kt"),
+            java.io.File("app/src/main/java/com/example/data/UserRepository.kt")
+        )
+        return candidates.first { it.exists() }.readText()
+    }
+
+    @Test
+    fun `the sign-in paths read the role before merging`() {
+        val repo = sourceRaw()
         // Both loginUser and verifyPhoneOtp must pass what the server says.
         val occurrences = Regex("serverProfileRole = serverRole").findAll(repo).count()
         assertEquals(
