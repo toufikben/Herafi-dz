@@ -55,8 +55,8 @@ interface CraftsmanDao {
     @Query("UPDATE craftsmen SET isAvailable = :available WHERE id = :id")
     suspend fun updateCraftsmanAvailability(id: String, available: Boolean)
 
-    @Query("UPDATE craftsmen SET name = :name, phone = :phone, wilayaCode = :wilayaCode, commune = :commune, dailyRateDzd = :dailyRateDzd, description = :description, isAvailable = :available WHERE id = :id")
-    suspend fun updateCraftsmanProfile(id: String, name: String, phone: String, wilayaCode: Int, commune: String, dailyRateDzd: Int, description: String, available: Boolean)
+    @Query("UPDATE craftsmen SET name = :name, phone = :phone, wilayaCode = :wilayaCode, commune = :commune, description = :description, isAvailable = :available WHERE id = :id")
+    suspend fun updateCraftsmanProfile(id: String, name: String, phone: String, wilayaCode: Int, commune: String, description: String, available: Boolean)
 
     // Reviews
     @Query("SELECT * FROM reviews WHERE craftsmanId = :craftsmanId ORDER BY timestamp DESC")

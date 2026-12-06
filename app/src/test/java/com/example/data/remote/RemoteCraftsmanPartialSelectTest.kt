@@ -48,7 +48,7 @@ class RemoteCraftsmanPartialSelectTest {
             "owner_id":"66666666-6666-6666-6666-666666666666","name":"Karim",
             "category_key":"PLUMBER","wilaya_code":"16","commune":"Bab Ezzouar",
             "phone":"+213555000111","whatsapp":null,"description":"Plomberie",
-            "daily_rate_dzd":null,"years_experience":6,"skills_csv":"fuite",
+            "years_experience":6,"skills_csv":"fuite",
             "is_verified":true,"status":"published","rating_score":8.5,
             "rating_count":4,"is_available":true}]"""
         val decoded = adapter.fromJson(full)!!.single()

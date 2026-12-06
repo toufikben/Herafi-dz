@@ -423,9 +423,6 @@ private fun CraftsmanSection(
     var phone by remember(initial) { mutableStateOf(initial.phone) }
     var wilayaCode by remember(initial) { mutableStateOf(initial.wilayaCode) }
     var commune by remember(initial) { mutableStateOf(initial.commune) }
-    var dailyRate by remember(initial) {
-        mutableStateOf(if (initial.dailyRateDzd > 0) initial.dailyRateDzd.toString() else "")
-    }
     var description by remember(initial) { mutableStateOf(initial.description) }
     var wilayaExpanded by remember { mutableStateOf(false) }
 
@@ -510,15 +507,6 @@ private fun CraftsmanSection(
     )
     Spacer(modifier = Modifier.height(8.dp))
     OutlinedTextField(
-        value = dailyRate,
-        onValueChange = { dailyRate = it },
-        label = { Text(Localization.dailyRateOptionalLabel(language)) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        modifier = Modifier.fillMaxWidth()
-    )
-    Spacer(modifier = Modifier.height(8.dp))
-    OutlinedTextField(
         value = description,
         onValueChange = { description = it },
         label = { Text(Localization.professionalDescriptionLabel(language)) },
@@ -543,7 +531,6 @@ private fun CraftsmanSection(
                     phone = phone,
                     wilayaCode = wilayaCode,
                     commune = commune,
-                    dailyRateDzd = dailyRate.toIntOrNull()?.coerceIn(0, 10_000_000) ?: 0,
                     description = description
                 )
             )

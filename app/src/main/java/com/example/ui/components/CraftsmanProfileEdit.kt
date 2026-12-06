@@ -27,7 +27,6 @@ data class CraftsmanProfileEdit(
     val phone: String,
     val wilayaCode: Int,
     val commune: String,
-    val dailyRateDzd: Int,
     val description: String
 ) {
     companion object {
@@ -41,7 +40,6 @@ data class CraftsmanProfileEdit(
                     phone = "",
                     wilayaCode = 16,
                     commune = "",
-                    dailyRateDzd = 0,
                     description = ""
                 )
             } else {
@@ -50,7 +48,6 @@ data class CraftsmanProfileEdit(
                     phone = craftsman.phone,
                     wilayaCode = craftsman.wilayaCode,
                     commune = craftsman.commune,
-                    dailyRateDzd = craftsman.dailyRateDzd,
                     description = craftsman.description
                 )
             }

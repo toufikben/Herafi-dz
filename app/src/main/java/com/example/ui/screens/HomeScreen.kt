@@ -537,8 +537,8 @@ fun HomeScreen(
                     MainTab.ADD_WORKER -> {
                         AddWorkerScreen(
                             language = language,
-                            onRegisterWorker = { name, catKey, phone, wa, wilaya, commune, rate, exp, desc, skills ->
-                                viewModel.registerWorker(name, catKey, phone, wa, wilaya, commune, rate, exp, desc, skills)
+                            onRegisterWorker = { name, catKey, phone, wa, wilaya, commune, exp, desc, skills ->
+                                viewModel.registerWorker(name, catKey, phone, wa, wilaya, commune, exp, desc, skills)
                             }
                         )
                     }
@@ -588,10 +588,10 @@ fun HomeScreen(
                         onRequestOtp = { phone, onSent, onError ->
                             viewModel.requestPhoneOtp(phone, onSent, onError)
                         },
-                        onVerifyOtp = { phone, token, fullName, userType, wilayaCode, categoryKey, whatsapp, commune, dailyRateDzd, yearsExperience, description, skillsCsv, onError ->
+                        onVerifyOtp = { phone, token, fullName, userType, wilayaCode, categoryKey, whatsapp, commune, yearsExperience, description, skillsCsv, onError ->
                             viewModel.verifyPhoneOtp(
                                 phone, token, fullName, userType, wilayaCode, categoryKey, whatsapp,
-                                commune, dailyRateDzd, yearsExperience, description, skillsCsv, onResult = onError
+                                commune, yearsExperience, description, skillsCsv, onResult = onError
                             )
                         },
                         onLogin = { email, password, onResult ->
@@ -607,7 +607,7 @@ fun HomeScreen(
                                 onResult = onError
                             )
                         },
-                        onRegisterCraftsman = { fullName, email, password, categoryKey, phone, whatsapp, wilayaCode, commune, dailyRateDzd, yearsExperience, description, skillsCsv, onError ->
+                        onRegisterCraftsman = { fullName, email, password, categoryKey, phone, whatsapp, wilayaCode, commune, yearsExperience, description, skillsCsv, onError ->
                             viewModel.registerCraftsmanUser(
                                 fullName = fullName,
                                 email = email,
@@ -617,7 +617,6 @@ fun HomeScreen(
                                 whatsapp = whatsapp,
                                 wilayaCode = wilayaCode,
                                 commune = commune,
-                                dailyRateDzd = dailyRateDzd,
                                 yearsExperience = yearsExperience,
                                 description = description,
                                 skillsCsv = skillsCsv,

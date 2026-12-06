@@ -361,7 +361,6 @@ class CraftsmanRepository(
         whatsapp: String,
         wilayaCode: Int,
         commune: String,
-        dailyRateDzd: Int,
         yearsExperience: Int,
         description: String,
         skillsCsv: String
@@ -384,7 +383,6 @@ class CraftsmanRepository(
             commune = commune.trim().take(80).ifBlank { "المركز" },
             ratingScore = 0.0,
             ratingCount = 0,
-            dailyRateDzd = dailyRateDzd.coerceIn(0, 10_000_000),
             isVerified = false,
             yearsExperience = yearsExperience.coerceIn(0, 80),
             description = description.trim().take(1_000),
@@ -408,11 +406,10 @@ class CraftsmanRepository(
         phone: String,
         wilayaCode: Int,
         commune: String,
-        dailyRateDzd: Int,
         description: String,
         available: Boolean
     ) {
-        dao.updateCraftsmanProfile(id, name, phone, wilayaCode, commune, dailyRateDzd, description, available)
+        dao.updateCraftsmanProfile(id, name, phone, wilayaCode, commune, description, available)
     }
 
     suspend fun deleteOwnedCraftsman(id: String) {

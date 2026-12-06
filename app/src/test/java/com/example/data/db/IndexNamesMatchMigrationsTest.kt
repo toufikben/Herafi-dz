@@ -90,4 +90,28 @@ class IndexNamesMatchMigrationsTest {
             db.contains("DROP INDEX IF EXISTS index_service_requests_customerId_clientRequestId")
         )
     }
+
+    /**
+     * `MIGRATION_14_15` rebuilds `craftsmen` to remove the price, and `DROP TABLE`
+     * takes the indices with it. The entity used to declare none while the
+     * migrations created five, so no path produced the same table twice: a fresh
+     * install had no indices and a migrated one had five. They are declared on
+     * the entity now, and the rebuild recreates them, so both paths agree.
+     */
+    @Test
+    fun `craftsmen declares exactly the indices the rebuild creates`() {
+        val created = migrationIndexNames("craftsmen")
+        assertTrue("expected the rebuild to recreate the craftsmen indices", created.isNotEmpty())
+
+        assertFalse(
+            "an unnamed craftsmen index would never match the name the rebuild creates",
+            hasUnnamedIndex("CraftsmanEntity")
+        )
+
+        assertEquals(
+            "a declared index missing from the rebuild is silently dropped on upgrade",
+            created,
+            declaredIndexNames("CraftsmanEntity")
+        )
+    }
 }

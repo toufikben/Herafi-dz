@@ -309,20 +309,12 @@ fun CraftsmanCard(
                         }
                     }
 
-                    // Price & Exp info
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = Localization.dailyRateFormat(language, craftsman.dailyRateDzd),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = Localization.yearsExpFormat(language, craftsman.yearsExperience),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    // Experience only: no price is shown anywhere in the app.
+                    Text(
+                        text = Localization.yearsExpFormat(language, craftsman.yearsExperience),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 

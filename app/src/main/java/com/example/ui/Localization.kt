@@ -58,12 +58,6 @@ object Localization {
         AppLanguage.EN -> "Nearest Proximity"
     }
 
-    fun lowestPrice(lang: AppLanguage): String = when (lang) {
-        AppLanguage.AR -> "السعر المناسب"
-        AppLanguage.FR -> "Prix le plus bas"
-        AppLanguage.EN -> "Lowest Rate"
-    }
-
     fun directCall(lang: AppLanguage): String = when (lang) {
         AppLanguage.AR -> "اتصال مباشر"
         AppLanguage.FR -> "Appeler"
@@ -122,12 +116,6 @@ object Localization {
         AppLanguage.AR -> "$years سنوات خبرة"
         AppLanguage.FR -> "$years ans d'expérience"
         AppLanguage.EN -> "$years yrs experience"
-    }
-
-    fun dailyRateFormat(lang: AppLanguage, rateDzd: Int): String = when (lang) {
-        AppLanguage.AR -> "$rateDzd دج / اليوم"
-        AppLanguage.FR -> "$rateDzd DA / jour"
-        AppLanguage.EN -> "$rateDzd DZD / day"
     }
 
     fun scoreOutOfTenFormat(score: Double): String = String.format("%.1f / 10", score)
@@ -251,12 +239,6 @@ object Localization {
         AppLanguage.AR -> "الولاية"
         AppLanguage.FR -> "Wilaya"
         AppLanguage.EN -> "Wilaya"
-    }
-
-    fun dailyRateLabel(lang: AppLanguage): String = when (lang) {
-        AppLanguage.AR -> "السعر اليومي (دج)"
-        AppLanguage.FR -> "Tarif jour (DA)"
-        AppLanguage.EN -> "Daily Rate (DZD)"
     }
 
     fun experienceLabel(lang: AppLanguage): String = when (lang) {
@@ -475,7 +457,6 @@ object Localization {
                 "rate_button" -> when (lang) { AppLanguage.AR -> "قيّم"; AppLanguage.FR -> "Noter"; AppLanguage.EN -> "Rate" }
                 "request_service_button" -> when (lang) { AppLanguage.AR -> "طلب خدمة من هذا الحرفي"; AppLanguage.FR -> "Demander un service à cet artisan"; AppLanguage.EN -> "Request service from this craftsman" }
                 "about_header" -> when (lang) { AppLanguage.AR -> "عن الحرفي والخدمات"; AppLanguage.FR -> "À propos de l'artisan et des services"; AppLanguage.EN -> "About the craftsman & services" }
-                "daily_rate_header" -> when (lang) { AppLanguage.AR -> "الأجر اليومي"; AppLanguage.FR -> "Tarif journalier"; AppLanguage.EN -> "Daily rate" }
                 "experience_header" -> when (lang) { AppLanguage.AR -> "الخبرة الميدانية"; AppLanguage.FR -> "Expérience terrain"; AppLanguage.EN -> "Field experience" }
                 "skills_header" -> when (lang) { AppLanguage.AR -> "التخصصات والمهارات"; AppLanguage.FR -> "Spécialités & compétences"; AppLanguage.EN -> "Specialties & skills" }
                 "no_reviews_placeholder" -> when (lang) { AppLanguage.AR -> "لا توجد تقييمات بعد. كن أول من يقيّم عمل هذا الحرفي!"; AppLanguage.FR -> "Aucun avis pour l'instant. Soyez le premier à évaluer ce travail !"; AppLanguage.EN -> "No reviews yet. Be the first to rate this work!" }
@@ -654,7 +635,6 @@ object Localization {
     fun phoneFieldLabel(lang: AppLanguage): String = when (lang) { AppLanguage.AR -> "رقم الهاتف"; AppLanguage.FR -> "Téléphone"; AppLanguage.EN -> "Phone number" }
     fun wilayaFieldLabel(lang: AppLanguage): String = when (lang) { AppLanguage.AR -> "الولاية"; AppLanguage.FR -> "Wilaya"; AppLanguage.EN -> "Wilaya" }
     fun communeFieldLabel(lang: AppLanguage): String = when (lang) { AppLanguage.AR -> "البلدية"; AppLanguage.FR -> "Commune"; AppLanguage.EN -> "Commune" }
-    fun dailyRateOptionalLabel(lang: AppLanguage): String = when (lang) { AppLanguage.AR -> "الأجر اليومي التقريبي (اختياري، بالدينار)"; AppLanguage.FR -> "Tarif journalier indicatif (facultatif, en DZD)"; AppLanguage.EN -> "Approximate daily rate (optional, in DZD)" }
     fun saveEditsButton(lang: AppLanguage): String = when (lang) { AppLanguage.AR -> "حفظ التعديلات"; AppLanguage.FR -> "Enregistrer les modifications"; AppLanguage.EN -> "Save changes" }
     fun updateSuccess(lang: AppLanguage): String = when (lang) { AppLanguage.AR -> "تم الحفظ بنجاح"; AppLanguage.FR -> "Enregistré avec succès"; AppLanguage.EN -> "Saved successfully" }
     fun resetCraftsmanButton(lang: AppLanguage): String = when (lang) { AppLanguage.AR -> "إعادة تعيين الملف إلى الحالة الأولية"; AppLanguage.FR -> "Réinitialiser le profil"; AppLanguage.EN -> "Reset profile" }

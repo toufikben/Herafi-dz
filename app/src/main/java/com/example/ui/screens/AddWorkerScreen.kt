@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Money
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.Button
@@ -69,7 +68,6 @@ fun AddWorkerScreen(
         whatsapp: String,
         wilayaCode: Int,
         commune: String,
-        dailyRateDzd: Int,
         yearsExperience: Int,
         description: String,
         skillsCsv: String
@@ -84,7 +82,6 @@ fun AddWorkerScreen(
     var selectedWilaya by remember { mutableStateOf(AlgeriaWilayas.list[15]) } // Default Algiers
     var commune by remember { mutableStateOf("") }
 
-    var dailyRateStr by remember { mutableStateOf("4000") }
     var yearsExpStr by remember { mutableStateOf("8") }
 
     var description by remember { mutableStateOf("") }
@@ -299,33 +296,16 @@ fun AddWorkerScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OutlinedTextField(
-                value = dailyRateStr,
-                onValueChange = { dailyRateStr = it },
-                label = { Text(Localization.dailyRateLabel(language)) },
-                leadingIcon = { Icon(Icons.Default.Money, contentDescription = null) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("add_worker_rate_input")
-            )
-
-            OutlinedTextField(
-                value = yearsExpStr,
-                onValueChange = { yearsExpStr = it },
-                label = { Text(Localization.experienceLabel(language)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("add_worker_exp_input")
-            )
-        }
+        OutlinedTextField(
+            value = yearsExpStr,
+            onValueChange = { yearsExpStr = it },
+            label = { Text(Localization.experienceLabel(language)) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("add_worker_exp_input")
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -367,7 +347,6 @@ fun AddWorkerScreen(
                         whatsapp,
                         selectedWilaya.code,
                         commune,
-                        dailyRateStr.toIntOrNull() ?: 4000,
                         yearsExpStr.toIntOrNull() ?: 5,
                         description,
                         skillsCsv
