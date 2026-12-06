@@ -79,9 +79,17 @@ class CraftsmanRepository(
         val normalizedReviewer = reviewerName.trim().take(80).ifBlank { "مستعمل التطبيق" }
         val normalizedScore = scoreTen.coerceIn(0.0, 10.0)
         // A review only counts toward the published rating when it is tied to a
-        // completed request. Reviews without a request stay visible as "previous
-        // reviews" but never change the verified average.
-        val verified = !requestId.isNullOrBlank()
+        // completed request, and only the server may grant that: the row starts
+        // unverified and is promoted if, and only if, the upload succeeds. The
+        // badge on the review row is painted from this column, so claiming it
+        // here would show a review as verified that `review_request_guard` may
+        // go on to reject (or that never left the device at all).
+        //
+        // The retry queue is keyed on "this row still owes the server a write",
+        // not on the badge: a request-backed review is kept pending until the
+        // upload lands, and a legacy review without a request is never retried
+        // (there is no clock for it to be revealed against).
+        val requestBacked = !requestId.isNullOrBlank()
         val review = ReviewEntity(
             id = UUID.randomUUID().toString(),
             craftsmanId = craftsmanId,
@@ -93,10 +101,10 @@ class CraftsmanRepository(
             tagsCsv = tagsCsv.trim().take(250),
             requestId = requestId,
             reviewerId = currentUserId,
-            isVerified = verified,
+            isVerified = false,
             // P2-19: the row is saved before the upload so a network failure does
             // not lose the review; retryPendingReviews() flushes it later.
-            syncState = if (verified) ReviewEntity.SYNC_PENDING else ReviewEntity.SYNCED
+            syncState = if (requestBacked) ReviewEntity.SYNC_PENDING else ReviewEntity.SYNCED
         )
         dao.insertReview(review)
 
@@ -124,7 +132,9 @@ class CraftsmanRepository(
                     comment = normalizedComment.ifBlank { normalizedReviewer },
                     reviewer_name = normalizedReviewer,
                     request_id = requestId,
-                    is_verified = verified
+                    // The guard recomputes this on the server from the request's
+                    // status; sending `true` from here would be a claim, not a fact.
+                    is_verified = false
                 )
             )
         }.isSuccess
@@ -132,9 +142,14 @@ class CraftsmanRepository(
             review.id,
             if (uploaded) ReviewEntity.SYNCED else ReviewEntity.SYNC_FAILED
         )
-        // P2-20: the server owns the published average; read it back so the
-        // local row matches what every other device sees.
-        if (uploaded && verified) refreshCraftsmanRatingFromServer(craftsmanId)
+        // A request-backed review the server accepted is verified: the guard
+        // refuses anything whose request is not completed, so reaching this point
+        // means the badge is true. A review without a request stays unverified
+        // for good, which is what keeps the published average honest.
+        if (uploaded && requestBacked) {
+            dao.markReviewVerified(review.id, ReviewEntity.SYNCED)
+            refreshCraftsmanRatingFromServer(craftsmanId)
+        }
         return uploaded
     }
 
@@ -156,7 +171,7 @@ class CraftsmanRepository(
                         comment = review.comment.ifBlank { review.reviewerName },
                         reviewer_name = review.reviewerName,
                         request_id = review.requestId,
-                        is_verified = review.isVerified
+                        is_verified = false
                     )
                 )
             }.isSuccess
@@ -164,7 +179,10 @@ class CraftsmanRepository(
                 review.id,
                 if (uploaded) ReviewEntity.SYNCED else ReviewEntity.SYNC_FAILED
             )
-            if (uploaded && review.isVerified) {
+            // Same rule as the first attempt: the server's acceptance is what
+            // makes a request-backed review verified.
+            if (uploaded && !review.requestId.isNullOrBlank()) {
+                dao.markReviewVerified(review.id, ReviewEntity.SYNCED)
                 refreshCraftsmanRatingFromServer(review.craftsmanId)
             }
         }
