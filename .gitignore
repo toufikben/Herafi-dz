@@ -27,3 +27,6 @@ evidence/herafi-p2/*.png
 evidence/herafi-p2/*.xml
 
 dist/
+
+# Local device-inspection artefacts (screenshots/UI dumps)
+evidence/
