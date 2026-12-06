@@ -1,12 +1,14 @@
 package com.example.ui.components
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -21,7 +23,6 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Password
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -36,6 +37,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,6 +55,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.data.db.CraftsmanEntity
 import com.example.data.db.UserEntity
 import com.example.data.model.AlgeriaWilayas
@@ -94,19 +98,57 @@ fun SettingsDialog(
     onThemeModeChange: (String) -> Unit = {},
     onLanguageChange: (String) -> Unit = {}
 ) {
-    AlertDialog(
+    // A dialog, not an AlertDialog: AlertDialog centres a title over the
+    // content and wraps everything in a 560dp-wide card, so the settings page
+    // was a narrow column inside a fixed `height = 520.dp` box. On a short
+    // screen the last section was clipped with no way to reach it, and on a
+    // tall one the page showed a large empty gap above the Close button. The
+    // window is now sized from the screen and the content scrolls between a
+    // fixed header and a fixed action bar.
+    Dialog(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.surface,
-        title = {
-            Text(
-                text = Localization.settingsTitle(language),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
-            Box(modifier = Modifier.height(520.dp)) {
-                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth(0.94f)
+                    .fillMaxHeight(0.92f)
+                    .imePadding(),
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 6.dp
+            ) {
+                Column(modifier = Modifier.fillMaxHeight()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = Localization.settingsTitle(language),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = Localization.settingsClose(language)
+                        )
+                    }
+                }
+                HorizontalDivider()
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 12.dp)
+                ) {
                     AppearanceSection(
                         themeMode = themeMode,
                         selectedLanguage = selectedLanguage,
@@ -136,8 +178,8 @@ fun SettingsDialog(
                         language = language
                     )
                     HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
-                        if (isCraftsman) {
-                            CraftsmanSection(
+                    if (isCraftsman) {
+                        CraftsmanSection(
                             isAvailable = isCraftsmanAvailable,
                             craftsmenNotificationEnabled = craftsmenNotificationEnabled,
                             currentCraftsman = currentCraftsman,
@@ -161,14 +203,19 @@ fun SettingsDialog(
                         }
                     }
                 }
-            }
-        },
-        confirmButton = {
-            Button(onClick = onDismiss) {
-                Text(Localization.settingsClose(language))
+                HorizontalDivider()
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp)
+                ) {
+                    Text(Localization.settingsClose(language))
+                }
+                }
             }
         }
-    )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -238,34 +285,32 @@ private fun AccountSection(
     }
 
     Spacer(modifier = Modifier.height(12.dp))
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(
-            onClick = {
-                when {
-                    newPassword.length < PASSWORD_MIN_LENGTH -> {
-                        passwordError = Localization.passwordTooShortError(language)
-                    }
-                    newPassword != confirmPassword -> {
-                        passwordError = Localization.passwordMismatchError(language)
-                    }
-                    else -> {
-                        passwordError = null
-                        onChangePassword(newPassword)
-                        newPassword = ""
-                        confirmPassword = ""
-                    }
+    Button(
+        onClick = {
+            when {
+                newPassword.length < PASSWORD_MIN_LENGTH -> {
+                    passwordError = Localization.passwordTooShortError(language)
                 }
-            },
-            enabled = !isUpdatingPassword,
-            modifier = Modifier.weight(1f)
-        ) {
-            if (isUpdatingPassword) {
-                Text(Localization.changePasswordUpdating(language))
-            } else {
-                Icon(Icons.Default.Lock, contentDescription = null)
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(Localization.changePasswordButton(language))
+                newPassword != confirmPassword -> {
+                    passwordError = Localization.passwordMismatchError(language)
+                }
+                else -> {
+                    passwordError = null
+                    onChangePassword(newPassword)
+                    newPassword = ""
+                    confirmPassword = ""
+                }
             }
+        },
+        enabled = !isUpdatingPassword,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        if (isUpdatingPassword) {
+            Text(Localization.changePasswordUpdating(language))
+        } else {
+            Icon(Icons.Default.Lock, contentDescription = null)
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(Localization.changePasswordButton(language))
         }
     }
 
@@ -306,43 +351,41 @@ private fun NotificationSection(
     )
     Spacer(modifier = Modifier.height(8.dp))
     if (requestNotificationsEnabled) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = Localization.refreshIntervalLabel(language),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f)
+        Text(
+            text = Localization.refreshIntervalLabel(language),
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        ExposedDropdownMenuBox(
+            expanded = expanded,
+            onExpandedChange = { expanded = it },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            TextField(
+                value = Localization.refreshIntervalValue(language, notificationIntervalSeconds),
+                onValueChange = {},
+                readOnly = true,
+                modifier = Modifier
+                    .menuAnchor()
+                    .fillMaxWidth(),
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                colors = ExposedDropdownMenuDefaults.textFieldColors(),
+                textStyle = MaterialTheme.typography.bodyMedium
             )
-            ExposedDropdownMenuBox(
+            ExposedDropdownMenu(
                 expanded = expanded,
-                onExpandedChange = { expanded = it }
+                onDismissRequest = { expanded = false }
             ) {
-                TextField(
-                    value = Localization.refreshIntervalValue(language, notificationIntervalSeconds),
-                    onValueChange = {},
-                    readOnly = true,
-                    modifier = Modifier
-                        .menuAnchor()
-                        .weight(1f),
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                    colors = ExposedDropdownMenuDefaults.textFieldColors(),
-                    textStyle = MaterialTheme.typography.bodyMedium
-                )
-                ExposedDropdownMenu(
-                    expanded = expanded,
-                    onDismissRequest = { expanded = false }
-                ) {
-                    intervals.forEach { seconds ->
-                        DropdownMenuItem(
-                            text = {
-                                Text(Localization.refreshIntervalOption(language, seconds))
-                            },
-                            onClick = {
-                                onUpdateNotificationInterval(seconds)
-                                expanded = false
-                            }
-                        )
-                    }
+                intervals.forEach { seconds ->
+                    DropdownMenuItem(
+                        text = {
+                            Text(Localization.refreshIntervalOption(language, seconds))
+                        },
+                        onClick = {
+                            onUpdateNotificationInterval(seconds)
+                            expanded = false
+                        }
+                    )
                 }
             }
         }
@@ -534,81 +577,84 @@ private fun AppearanceSection(
 
     SectionHeader(icon = Icons.Default.Edit, title = Localization.appearanceSectionTitle(language))
 
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = Localization.themeLabel(language),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f)
+    // Label above the field, field full width. Side by side, the label and the
+    // read-only field split the row in half: "اتبع النظام" was truncated in the
+    // field and the tappable area was tiny on a 360dp phone.
+    Text(
+        text = Localization.themeLabel(language),
+        style = MaterialTheme.typography.bodyMedium
+    )
+    Spacer(modifier = Modifier.height(4.dp))
+    ExposedDropdownMenuBox(
+        expanded = themeExpanded,
+        onExpandedChange = { themeExpanded = it },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        TextField(
+            value = when (themeMode) {
+                "light" -> Localization.themeLight(language)
+                "dark" -> Localization.themeDark(language)
+                else -> Localization.themeSystem(language)
+            },
+            onValueChange = {},
+            readOnly = true,
+            modifier = Modifier
+                .menuAnchor()
+                .fillMaxWidth(),
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = themeExpanded) },
+            colors = ExposedDropdownMenuDefaults.textFieldColors(),
+            textStyle = MaterialTheme.typography.bodyMedium
         )
-        ExposedDropdownMenuBox(
+        ExposedDropdownMenu(
             expanded = themeExpanded,
-            onExpandedChange = { themeExpanded = it },
-            modifier = Modifier.weight(1f)
+            onDismissRequest = { themeExpanded = false }
         ) {
-            TextField(
-                value = when (themeMode) {
-                    "light" -> Localization.themeLight(language)
-                    "dark" -> Localization.themeDark(language)
-                    else -> Localization.themeSystem(language)
-                },
-                onValueChange = {},
-                readOnly = true,
-                modifier = Modifier.menuAnchor(),
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = themeExpanded) },
-                colors = ExposedDropdownMenuDefaults.textFieldColors(),
-                textStyle = MaterialTheme.typography.bodyMedium
+            DropdownMenuItem(
+                text = { Text(Localization.themeSystem(language)) },
+                onClick = { onThemeModeChange("system"); themeExpanded = false }
             )
-            ExposedDropdownMenu(
-                expanded = themeExpanded,
-                onDismissRequest = { themeExpanded = false }
-            ) {
-                DropdownMenuItem(
-                    text = { Text(Localization.themeSystem(language)) },
-                    onClick = { onThemeModeChange("system"); themeExpanded = false }
-                )
-                DropdownMenuItem(
-                    text = { Text(Localization.themeLight(language)) },
-                    onClick = { onThemeModeChange("light"); themeExpanded = false }
-                )
-                DropdownMenuItem(
-                    text = { Text(Localization.themeDark(language)) },
-                    onClick = { onThemeModeChange("dark"); themeExpanded = false }
-                )
-            }
+            DropdownMenuItem(
+                text = { Text(Localization.themeLight(language)) },
+                onClick = { onThemeModeChange("light"); themeExpanded = false }
+            )
+            DropdownMenuItem(
+                text = { Text(Localization.themeDark(language)) },
+                onClick = { onThemeModeChange("dark"); themeExpanded = false }
+            )
         }
     }
     Spacer(modifier = Modifier.height(8.dp))
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = Localization.languageLabel(language),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f)
+    Text(
+        text = Localization.languageLabel(language),
+        style = MaterialTheme.typography.bodyMedium
+    )
+    Spacer(modifier = Modifier.height(4.dp))
+    ExposedDropdownMenuBox(
+        expanded = langExpanded,
+        onExpandedChange = { langExpanded = it },
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        TextField(
+            value = langs.firstOrNull { it == selectedLanguage }?.let { AppLanguage.entries.firstOrNull { l -> l.code == it }?.nativeName } ?: language.nativeName,
+            onValueChange = {},
+            readOnly = true,
+            modifier = Modifier
+                .menuAnchor()
+                .fillMaxWidth(),
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = langExpanded) },
+            colors = ExposedDropdownMenuDefaults.textFieldColors(),
+            textStyle = MaterialTheme.typography.bodyMedium
         )
-        ExposedDropdownMenuBox(
+        ExposedDropdownMenu(
             expanded = langExpanded,
-            onExpandedChange = { langExpanded = it },
-            modifier = Modifier.weight(1f)
+            onDismissRequest = { langExpanded = false }
         ) {
-            TextField(
-                value = langs.firstOrNull { it == selectedLanguage }?.let { AppLanguage.entries.firstOrNull { l -> l.code == it }?.nativeName } ?: language.nativeName,
-                onValueChange = {},
-                readOnly = true,
-                modifier = Modifier.menuAnchor(),
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = langExpanded) },
-                colors = ExposedDropdownMenuDefaults.textFieldColors(),
-                textStyle = MaterialTheme.typography.bodyMedium
-            )
-            ExposedDropdownMenu(
-                expanded = langExpanded,
-                onDismissRequest = { langExpanded = false }
-            ) {
-                langs.forEach { code ->
-                    val lang = AppLanguage.entries.firstOrNull { it.code == code }
-                    DropdownMenuItem(
-                        text = { Text(lang?.nativeName ?: code) },
-                        onClick = { onLanguageChange(code); langExpanded = false }
-                    )
-                }
+            langs.forEach { code ->
+                val lang = AppLanguage.entries.firstOrNull { it.code == code }
+                DropdownMenuItem(
+                    text = { Text(lang?.nativeName ?: code) },
+                    onClick = { onLanguageChange(code); langExpanded = false }
+                )
             }
         }
     }
