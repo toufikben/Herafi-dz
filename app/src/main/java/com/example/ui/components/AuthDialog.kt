@@ -262,9 +262,9 @@ fun AuthDialog(
                         ) {
                             Text(
                                 text = if (currentUser.userType.equals("CRAFTSMAN", ignoreCase = true)) {
-                                    if (language == AppLanguage.AR) Localization.Ui.text("verified_craftsman_badge", language) else "Compte Artisan 🛠️"
+                                    if (language == AppLanguage.AR) Localization.Ui.text("verified_craftsman_badge", language) else "Compte Artisan"
                                 } else {
-                                    if (language == AppLanguage.AR) Localization.Ui.text("verified_client_badge", language) else "Compte Client 👤"
+                                    if (language == AppLanguage.AR) Localization.Ui.text("verified_client_badge", language) else "Compte Client"
                                 },
                                 color = if (currentUser.userType.equals("CRAFTSMAN", ignoreCase = true)) NavyPrimary else EmeraldGreen,
                                 fontWeight = FontWeight.Bold,
@@ -963,7 +963,7 @@ fun AuthDialog(
                             } else if (!otpRequested) {
                                 if (language == AppLanguage.AR) "إرسال رمز التحقق" else if (language == AppLanguage.FR) "Envoyer le code OTP" else "Send OTP code"
                             } else if (isRegisterMode) {
-                                if (selectedRole == "CRAFTSMAN") (if (language == AppLanguage.AR) Localization.Ui.text("register_as_craftsman_button", language) else "S'inscrire comme Artisan 🛠️")
+                                if (selectedRole == "CRAFTSMAN") (if (language == AppLanguage.AR) Localization.Ui.text("register_as_craftsman_button", language) else "S'inscrire comme Artisan")
                                 else Localization.signUpButton(language)
                             } else Localization.loginButton(language),
                             style = MaterialTheme.typography.titleMedium,
