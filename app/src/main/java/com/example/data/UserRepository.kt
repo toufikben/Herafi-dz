@@ -12,7 +12,6 @@ import com.example.data.remote.SupabaseSessionBridge
 import com.example.data.remote.SupabaseApiProvider
 import com.example.data.remote.SupabaseOtpRequest
 import com.example.data.remote.SupabaseSignInRequest
-import com.example.data.remote.SupabaseSignUpRequest
 import com.example.data.remote.SupabaseVerifyOtpRequest
 import com.example.data.remote.UpsertProfileBody
 import java.io.IOException
@@ -90,52 +89,37 @@ class UserRepository(
         // Supabase is authoritative when configured. A stale local row from a
         // previous interrupted sign-up must not block a new cloud registration.
         val existing = userDao.getUserByEmail(trimmedEmail)
-        val authApi = supabaseAuth
-        if (authApi != null) {
-            val remote = runCatching {
-                authApi.signUp(
-                    SupabaseSignUpRequest(
+        val api = SupabaseApiProvider.create()
+        if (api != null) {
+            val result = runCatching {
+                api.registerEmailAccount(
+                    com.example.data.remote.RegisterEmailAccountRequest(
                         email = trimmedEmail,
                         password = password,
-                        data = mapOf(
-                            "full_name" to trimmedName,
-                            "phone" to phone.trim(),
-                            "user_type" to userType,
-                            "wilaya_code" to wilayaCode.toString()
-                        )
+                        fullName = trimmedName,
+                        userType = userType,
+                        phone = phone.trim().ifBlank { null },
+                        wilayaCode = wilayaCode
                     )
                 )
             }.getOrElse { throwable ->
                 return AuthResult.Error(classifyAuthError(throwable, isSignIn = false))
             }
-            // A successful HTTP response without a user is not proof that the email exists.
-            // Keep the result neutral instead of showing a misleading duplicate-email message.
-            val remoteUser = remote.user ?: return AuthResult.Error("error_auth_unknown")
-            if (remote.accessToken.isNullOrBlank()) {
-                // Supabase can return a user without a session when email confirmation
-                // is enabled. An empty identities list, however, denotes an existing
-                // account and must not be presented as a successful new registration.
-                if (remoteUser.identities?.isEmpty() == true) {
-                    return AuthResult.Error("error_email_already_registered")
-                }
-                return AuthResult.EmailConfirmationRequired(trimmedEmail, userType, remoteUser.id)
+            if (!result.ok) {
+                return AuthResult.Error(
+                    when (result.error) {
+                        "email_taken" -> "error_email_already_registered"
+                        "invalid_email" -> "error_invalid_email"
+                        "weak_password" -> "error_password_too_short"
+                        else -> "error_auth_unknown"
+                    }
+                )
             }
-            val localSalt = PasswordHasher.newSalt()
-            val localShadowPassword = UUID.randomUUID().toString()
-            val newUser = UserEntity(
-                id = remoteUser.id,
-                fullName = trimmedName,
-                email = trimmedEmail,
-                passwordHash = PasswordHasher.hash(localShadowPassword, localSalt),
-                passwordSalt = localSalt,
-                userType = userType,
-                phone = phone.trim(),
-                wilayaCode = wilayaCode
-            )
-            userDao.insertUser(newUser)
-            saveSession(newUser.id, remote.accessToken, remote.refreshToken)
-            ensureRemoteProfile(newUser)
-            return AuthResult.Success(newUser)
+            // The account exists now. Sign in through GoTrue so the app holds a
+            // real session and the server decides the role; `registerUser` used
+            // to read the access token out of the sign-up response, which is
+            // empty while email confirmation is enabled.
+            return loginUser(trimmedEmail, password)
         }
 
         if (existing != null) {

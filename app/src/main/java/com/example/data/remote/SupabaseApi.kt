@@ -201,7 +201,44 @@ interface SupabaseApi {
     suspend fun refreshSession(
         @Body body: Map<String, String>
     ): SupabaseAuthResponse
+
+    /**
+     * Creates a confirmed email account without SMTP.
+     *
+     * `POST /auth/v1/signup` depends on the project's mailer: with the shared
+     * built-in sender and `mailer_autoconfirm = false` it fails with
+     * `over_email_send_rate_limit` for every real user. This RPC writes the
+     * same `auth.users` / `auth.identities` rows GoTrue would (bcrypt password,
+     * confirmed email) and the app then signs in with the password grant.
+     */
+    @POST("rest/v1/rpc/register_email_account")
+    @Headers("Content-Type: application/json", "Accept-Profile: public", "Content-Profile: public")
+    suspend fun registerEmailAccount(
+        @Body body: RegisterEmailAccountRequest
+    ): RegisterEmailAccountResult
 }
+
+@JsonClass(generateAdapter = true)
+data class RegisterEmailAccountRequest(
+    @Json(name = "p_email") val email: String,
+    @Json(name = "p_password") val password: String,
+    @Json(name = "p_full_name") val fullName: String,
+    @Json(name = "p_user_type") val userType: String,
+    @Json(name = "p_phone") val phone: String? = null,
+    @Json(name = "p_wilaya_code") val wilayaCode: Int? = null
+)
+
+/**
+ * The RPC returns HTTP 200 with `ok = false` for a rejected sign-up, so a
+ * duplicate address is a normal result rather than an exception.
+ */
+@JsonClass(generateAdapter = true)
+data class RegisterEmailAccountResult(
+    val ok: Boolean = false,
+    val error: String? = null,
+    val id: String? = null,
+    val email: String? = null
+)
 
 @JsonClass(generateAdapter = true)
 data class UpdateServiceRequestImagesBody(
