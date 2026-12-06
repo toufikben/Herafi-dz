@@ -101,4 +101,17 @@ interface ServiceRequestDao {
      */
     @Query("UPDATE service_requests SET imageUrls = :imageUrls, pendingPhotoPaths = :paths, updatedAt = :updatedAt WHERE id = :localId")
     suspend fun updatePhotos(localId: String, imageUrls: String, paths: String, updatedAt: Long)
+
+    /**
+     * Removes every server-backed request from the cache.
+     *
+     * Rows with a `remoteId` are a copy of the server's data and re-sync on the
+     * next sign-in. Rows without one are locally queued writes that belong to
+     * their author and are kept. Called on sign-out: the request dialog opens
+     * before its refresh finishes, and a failed refresh falls back to this
+     * cache, so leftovers here were readable by the next account on a shared
+     * device.
+     */
+    @Query("DELETE FROM service_requests WHERE remoteId IS NOT NULL")
+    suspend fun deleteSyncedRemoteRequests()
 }

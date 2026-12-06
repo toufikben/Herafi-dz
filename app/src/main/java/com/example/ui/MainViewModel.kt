@@ -971,6 +971,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         userRepository.logoutUser()
         currentUser.value = null
         showSettingsDialog.value = false
+        // Drop everything that belongs to the account that just left. The
+        // request dialog opens before its refresh finishes, and a failed
+        // refresh falls back to the cache, so a row left in memory or on disk
+        // was readable by the next account on a shared device.
+        serviceRequests.value = emptyList()
+        showServiceRequestsDialog.value = false
+        showRatingDialog.value = false
+        showCustomerRatingDialog.value = false
+        customerRatingRequest.value = null
+        selectedCraftsmanId.value = null
+        dialogImageUrls.value = emptyList()
+        viewModelScope.launch {
+            // Server-backed rows re-sync on the next sign-in; locally queued
+            // requests are kept because they belong to their author and have no
+            // remoteId. Favourites have no owner column at all, so they go.
+            runCatching { database.serviceRequestDao().deleteSyncedRemoteRequests() }
+            runCatching { database.craftsmanDao().clearBookmarks() }
+        }
         userNotification.value = Localization.Ui.text("logged_out", language)
     }
 

@@ -101,4 +101,14 @@ interface CraftsmanDao {
 
     @Query("DELETE FROM bookmarks WHERE craftsmanId = :craftsmanId")
     suspend fun removeBookmark(craftsmanId: String)
+
+    /**
+     * Empties the favourites table.
+     *
+     * `bookmarks` has no owner column — the device keeps one list for whoever is
+     * signed in. Without this, the next account on the same phone inherited the
+     * previous account's saved craftsmen.
+     */
+    @Query("DELETE FROM bookmarks")
+    suspend fun clearBookmarks()
 }
