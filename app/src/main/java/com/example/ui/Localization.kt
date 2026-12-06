@@ -510,9 +510,9 @@ object Localization {
                 "choose_trade_placeholder" -> when (lang) { AppLanguage.AR -> "اختر الحرفة / التخصص:"; AppLanguage.FR -> "Choisir le métier / la spécialité :"; AppLanguage.EN -> "Choose trade / specialty:" }
                 "whatsapp_optional_label" -> when (lang) { AppLanguage.AR -> "رقم الواتساب (اختياري)"; AppLanguage.FR -> "Numéro WhatsApp (facultatif)"; AppLanguage.EN -> "WhatsApp number (optional)" }
                 "sending_button" -> when (lang) { AppLanguage.AR -> "جارٍ الإرسال..."; AppLanguage.FR -> "Envoi en cours..."; AppLanguage.EN -> "Sending..." }
-                "register_as_craftsman_button" -> when (lang) { AppLanguage.AR -> "تسجيل كحرفي جديد 🛠️"; AppLanguage.FR -> "S'inscrire comme artisan 🛠️"; AppLanguage.EN -> "Register as new craftsman 🛠️" }
-                "verified_craftsman_badge" -> when (lang) { AppLanguage.AR -> "حساب حرفي معتمد 🛠️"; AppLanguage.FR -> "Compte Artisan 🛠️"; AppLanguage.EN -> "Verified craftsman account 🛠️" }
-                "verified_client_badge" -> when (lang) { AppLanguage.AR -> "حساب زبون مسجل 👤"; AppLanguage.FR -> "Compte Client 👤"; AppLanguage.EN -> "Registered client account 👤" }
+                "register_as_craftsman_button" -> when (lang) { AppLanguage.AR -> "تسجيل كحرفي جديد"; AppLanguage.FR -> "S'inscrire comme artisan"; AppLanguage.EN -> "Register as new craftsman" }
+                "verified_craftsman_badge" -> when (lang) { AppLanguage.AR -> "حساب حرفي معتمد"; AppLanguage.FR -> "Compte Artisan"; AppLanguage.EN -> "Verified craftsman account" }
+                "verified_client_badge" -> when (lang) { AppLanguage.AR -> "حساب زبون مسجل"; AppLanguage.FR -> "Compte Client"; AppLanguage.EN -> "Registered client account" }
                 "home_search_subtitle" -> when (lang) { AppLanguage.AR -> "ابحث عن أفضل الحرفيين والعمال في الجزائر"; AppLanguage.FR -> "Trouvez les meilleurs artisans et ouvriers en Algérie"; AppLanguage.EN -> "Find the best craftsmen & workers in Algeria" }
                 "home_rating_subtitle" -> when (lang) { AppLanguage.AR -> "تقييم حقيقي 10/10 لاتخاذ القرار الصحيح لأعمالك"; AppLanguage.FR -> "Notation réelle 10/10 pour choisir en toute confiance"; AppLanguage.EN -> "Real 10/10 ratings to make the right choice for your projects" }
                 "synced_banner" -> when (lang) { AppLanguage.AR -> "تمت مزامنة ${'$'}{count} طلب"; AppLanguage.FR -> "${'$'}{count} demande(s) synchronisée(s)"; AppLanguage.EN -> "${'$'}{count} request(s) synced" }
