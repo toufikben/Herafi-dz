@@ -69,6 +69,18 @@ interface CraftsmanDao {
     suspend fun markReviewSyncState(id: String, syncState: String)
 
     /**
+     * Grants the verified badge once the server accepted a request-backed
+     * review.
+     *
+     * The row is written unverified, because only the server can decide whether
+     * a review belongs to a completed request. The badge shown on screen is read
+     * from this column, so it must be raised here — after the upload returned —
+     * and nowhere else.
+     */
+    @Query("UPDATE reviews SET isVerified = 1, syncState = :syncState WHERE id = :id")
+    suspend fun markReviewVerified(id: String, syncState: String)
+
+    /**
      * Drops the local copy of a review that has since been read back from the
      * server.
      *
