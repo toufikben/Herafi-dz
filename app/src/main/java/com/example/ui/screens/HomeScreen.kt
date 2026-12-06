@@ -596,6 +596,33 @@ fun HomeScreen(
                         },
                         onLogin = { email, password, onResult ->
                             viewModel.loginUser(email, password, onResult)
+                        },
+                        onRegisterClient = { fullName, email, password, phone, wilayaCode, onError ->
+                            viewModel.registerUser(
+                                fullName = fullName,
+                                email = email,
+                                password = password,
+                                phone = phone,
+                                wilayaCode = wilayaCode,
+                                onResult = onError
+                            )
+                        },
+                        onRegisterCraftsman = { fullName, email, password, categoryKey, phone, whatsapp, wilayaCode, commune, dailyRateDzd, yearsExperience, description, skillsCsv, onError ->
+                            viewModel.registerCraftsmanUser(
+                                fullName = fullName,
+                                email = email,
+                                password = password,
+                                categoryKey = categoryKey,
+                                phone = phone,
+                                whatsapp = whatsapp,
+                                wilayaCode = wilayaCode,
+                                commune = commune,
+                                dailyRateDzd = dailyRateDzd,
+                                yearsExperience = yearsExperience,
+                                description = description,
+                                skillsCsv = skillsCsv,
+                                onResult = onError
+                            )
                         }
                     )
                 }

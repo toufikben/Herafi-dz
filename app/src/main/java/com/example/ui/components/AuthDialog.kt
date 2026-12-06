@@ -127,6 +127,22 @@ fun AuthDialog(
         onError: (String?) -> Unit
     ) -> Unit = { _, _, _, _, _, _, _, _, _, _, _, _, _ -> },
     /**
+     * Creates a customer account with an email and a password.
+     *
+     * The phone/OTP path cannot deliver a code while the SMS provider is not
+     * configured, and GoTrue's own sign-up is tied to an SMTP sender the
+     * project does not have. This path calls the `register_email_account` RPC
+     * and then signs in normally.
+     */
+    onRegisterClient: (
+        fullName: String,
+        email: String,
+        password: String,
+        phone: String,
+        wilayaCode: Int,
+        onError: (String?) -> Unit
+    ) -> Unit = { _, _, _, _, _, onError -> onError("error_auth_not_configured") },
+    /**
      * Sign in with an email and password.
      *
      * The app already supports registering with an email and a password, and
@@ -153,7 +169,12 @@ fun AuthDialog(
     var loginByEmail by remember { mutableStateOf(false) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
+    // Registration defaults to email: the SMS provider is not configured, so
+    // the phone/OTP path cannot deliver a code. Phone stays available as the
+    // alternative once SMS is wired.
+    var registerByEmail by remember { mutableStateOf(true) }
     var selectedWilayaCode by remember { mutableIntStateOf(16) } // Algiers default
 
     // Craftsman state
@@ -557,38 +578,45 @@ fun AuthDialog(
                             Spacer(modifier = Modifier.height(8.dp))
                         }
 
-                        // LOGIN METHOD — email is the working alternative when the
-                        // SMS provider is unavailable, and the only way back in for
-                        // an account created with an email address.
-                        if (!isRegisterMode) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        // SIGN-UP / SIGN-IN METHOD — email and password are the
+                        // methods that work without SMTP or SMS configured.
+                        val useEmail = if (isRegisterMode) registerByEmail else loginByEmail
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            TextButton(
+                                onClick = {
+                                    loginByEmail = false
+                                    registerByEmail = false
+                                    otpRequested = false
+                                    errorMessageKey = null
+                                },
+                                modifier = Modifier.testTag("login_method_phone")
                             ) {
-                                TextButton(
-                                    onClick = { loginByEmail = false; errorMessageKey = null },
-                                    modifier = Modifier.testTag("login_method_phone")
-                                ) {
-                                    Text(
-                                        text = Localization.Ui.text("login_method_phone", language),
-                                        color = if (!loginByEmail) NavyPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontWeight = if (!loginByEmail) FontWeight.Bold else FontWeight.Medium
-                                    )
-                                }
-                                TextButton(
-                                    onClick = { loginByEmail = true; errorMessageKey = null },
-                                    modifier = Modifier.testTag("login_method_email")
-                                ) {
-                                    Text(
-                                        text = Localization.Ui.text("login_method_email", language),
-                                        color = if (loginByEmail) NavyPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontWeight = if (loginByEmail) FontWeight.Bold else FontWeight.Medium
-                                    )
-                                }
+                                Text(
+                                    text = Localization.Ui.text("login_method_phone", language),
+                                    color = if (!useEmail) NavyPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = if (!useEmail) FontWeight.Bold else FontWeight.Medium
+                                )
+                            }
+                            TextButton(
+                                onClick = {
+                                    loginByEmail = true
+                                    registerByEmail = true
+                                    errorMessageKey = null
+                                },
+                                modifier = Modifier.testTag("login_method_email")
+                            ) {
+                                Text(
+                                    text = Localization.Ui.text("login_method_email", language),
+                                    color = if (useEmail) NavyPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = if (useEmail) FontWeight.Bold else FontWeight.Medium
+                                )
                             }
                         }
 
-                        if (!isRegisterMode && loginByEmail) {
+                        if (useEmail) {
                             OutlinedTextField(
                                 value = email,
                                 onValueChange = { email = it.trim(); errorMessageKey = null },
@@ -620,7 +648,10 @@ fun AuthDialog(
                                     }
                                 },
                                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Password,
+                                    imeAction = if (isRegisterMode) ImeAction.Next else ImeAction.Done
+                                ),
                                 singleLine = true,
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedBorderColor = NavyPrimary,
@@ -631,6 +662,46 @@ fun AuthDialog(
                                     .fillMaxWidth()
                                     .testTag("auth_password_input")
                             )
+                            if (isRegisterMode) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                OutlinedTextField(
+                                    value = confirmPassword,
+                                    onValueChange = { confirmPassword = it; errorMessageKey = null },
+                                    label = { Text(Localization.confirmPasswordLabel(language)) },
+                                    leadingIcon = { Icon(imageVector = Icons.Default.Lock, contentDescription = null) },
+                                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
+                                    singleLine = true,
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = NavyPrimary,
+                                        focusedLabelColor = NavyPrimary
+                                    ),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("auth_confirm_password_input")
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                OutlinedTextField(
+                                    value = phone,
+                                    onValueChange = {
+                                        phone = it.filter { char -> char.isDigit() || char == '+' || char == ' ' || char == '-' }
+                                        errorMessageKey = null
+                                    },
+                                    label = { Text(Localization.phoneLabel(language)) },
+                                    leadingIcon = { Icon(imageVector = Icons.Default.Phone, contentDescription = null) },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
+                                    singleLine = true,
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = NavyPrimary,
+                                        focusedLabelColor = NavyPrimary
+                                    ),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("auth_phone_input")
+                                )
+                            }
                         } else {
                             // PHONE FIELD — Supabase Auth uses E.164 phone numbers.
                             OutlinedTextField(
@@ -756,24 +827,12 @@ fun AuthDialog(
 
                             Spacer(modifier = Modifier.height(8.dp))
 
-                            // PHONE & WHATSAPP
-                            OutlinedTextField(
-                                value = phone,
-                                onValueChange = { phone = it },
-                                label = { Text(Localization.phoneLabel(language)) },
-                                leadingIcon = { Icon(imageVector = Icons.Default.Phone, contentDescription = null) },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
-                                singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth().testTag("craftsman_phone_input")
-                            )
-
-                            Spacer(modifier = Modifier.height(8.dp))
-
+                            // WhatsApp only: the phone is collected once, in the
+                            // account fields above.
                             OutlinedTextField(
                                 value = whatsapp,
                                 onValueChange = { whatsapp = it },
-                                label = { Text(if (language == AppLanguage.AR) Localization.Ui.text("whatsapp_optional_label", language) else "Numéro WhatsApp") },
+                                label = { Text(Localization.Ui.text("whatsapp_optional_label", language)) },
                                 leadingIcon = { Icon(imageVector = Icons.Default.Chat, contentDescription = null) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
                                 singleLine = true,
@@ -901,6 +960,63 @@ fun AuthDialog(
                         onClick = {
                             if (isSubmitting) return@Button
                             errorMessageKey = null
+                            if (isRegisterMode && registerByEmail) {
+                                // Email sign-up: no OTP page, the password is the
+                                // credential. The server confirms the address in
+                                // a single RPC, so nothing waits on SMTP.
+                                if (fullName.isBlank()) {
+                                    errorMessageKey = "error_name_empty"
+                                    return@Button
+                                }
+                                if (!Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}$").matches(email.trim())) {
+                                    errorMessageKey = "error_invalid_email"
+                                    return@Button
+                                }
+                                if (password.length < 8) {
+                                    errorMessageKey = "error_password_too_short"
+                                    return@Button
+                                }
+                                if (password != confirmPassword) {
+                                    errorMessageKey = "error_password_mismatch"
+                                    return@Button
+                                }
+                                if (selectedRole == "CRAFTSMAN" && phone.isBlank()) {
+                                    errorMessageKey = "error_invalid_phone"
+                                    return@Button
+                                }
+                                isSubmitting = true
+                                val onError: (String?) -> Unit = { err ->
+                                    errorMessageKey = err
+                                    isSubmitting = false
+                                }
+                                if (selectedRole == "CRAFTSMAN") {
+                                    onRegisterCraftsman(
+                                        fullName.trim(),
+                                        email.trim().lowercase(),
+                                        password,
+                                        selectedCategoryKey,
+                                        phone,
+                                        whatsapp.ifBlank { phone },
+                                        selectedWilayaCode,
+                                        commune,
+                                        dailyRateDzd.toIntOrNull() ?: 0,
+                                        yearsExperience.toIntOrNull() ?: 0,
+                                        description,
+                                        skillsCsv,
+                                        onError
+                                    )
+                                } else {
+                                    onRegisterClient(
+                                        fullName.trim(),
+                                        email.trim().lowercase(),
+                                        password,
+                                        phone,
+                                        selectedWilayaCode,
+                                        onError
+                                    )
+                                }
+                                return@Button
+                            }
                             if (!isRegisterMode && loginByEmail) {
                                 // Email sign-in: no OTP step, the password is the
                                 // credential the account was created with.
@@ -960,6 +1076,9 @@ fun AuthDialog(
                                 if (language == AppLanguage.AR) Localization.Ui.text("sending_button", language) else "Envoi en cours..."
                             } else if (!isRegisterMode && loginByEmail) {
                                 Localization.loginButton(language)
+                            } else if (isRegisterMode && registerByEmail) {
+                                if (selectedRole == "CRAFTSMAN") (if (language == AppLanguage.AR) Localization.Ui.text("register_as_craftsman_button", language) else "S'inscrire comme Artisan")
+                                else Localization.signUpButton(language)
                             } else if (!otpRequested) {
                                 if (language == AppLanguage.AR) "إرسال رمز التحقق" else if (language == AppLanguage.FR) "Envoyer le code OTP" else "Send OTP code"
                             } else if (isRegisterMode) {
@@ -985,6 +1104,8 @@ fun AuthDialog(
                             .fillMaxWidth()
                             .clickable {
                                 isRegisterMode = !isRegisterMode
+                                otpRequested = false
+                                confirmPassword = ""
                                 errorMessageKey = null
                             }
                             .padding(vertical = 4.dp)

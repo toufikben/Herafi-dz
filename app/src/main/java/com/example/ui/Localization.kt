@@ -399,10 +399,15 @@ object Localization {
             AppLanguage.FR -> "Veuillez saisir votre mot de passe"
             AppLanguage.EN -> "Please enter your password"
         }
+        "error_password_mismatch" -> when (lang) {
+            AppLanguage.AR -> "كلمتا المرور غير متطابقتين"
+            AppLanguage.FR -> "Les deux mots de passe ne correspondent pas"
+            AppLanguage.EN -> "The two passwords do not match"
+        }
         "error_email_already_registered" -> when (lang) {
-            AppLanguage.AR -> "هذا البريد مرتبط بحساب موجود أو بمحاولة تسجيل سابقة. أكّد البريد من الرسالة ثم سجّل الدخول."
-            AppLanguage.FR -> "Cet email est déjà associé à un compte ou à une inscription précédente. Confirmez l'email puis connectez-vous."
-            AppLanguage.EN -> "This email is linked to an existing account or a previous sign-up. Confirm the email, then log in."
+            AppLanguage.AR -> "هذا البريد مسجّل مسبقاً. سجّل الدخول بكلمة المرور، أو استعمل بريداً آخر."
+            AppLanguage.FR -> "Cet email est déjà enregistré. Connectez-vous avec votre mot de passe ou utilisez un autre email."
+            AppLanguage.EN -> "This email is already registered. Sign in with your password or use another email."
         }
         "error_user_not_found" -> when (lang) {
             AppLanguage.AR -> "لم نجد حساباً بهذا البريد الإلكتروني"
