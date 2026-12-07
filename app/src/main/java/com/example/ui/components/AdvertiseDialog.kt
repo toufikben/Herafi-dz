@@ -1,0 +1,209 @@
+package com.example.ui.components
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.data.model.AppLanguage
+import com.example.ui.Localization
+import com.example.ui.theme.GoldAccent
+import com.example.ui.theme.NavyPrimary
+import com.example.ui.theme.WhatsAppGreen
+
+/**
+ * "Advertise here": the page a craftsman reaches from the sponsored tab.
+ *
+ * The app is a broker, so this page explains the placement and then hands the
+ * buyer a conversation — it never collects a card number and never takes a
+ * payment (see `docs/monetization-plan.md`). That keeps the store rules simple:
+ * a paid placement sold outside the app is not a digital purchase the billing
+ * policy covers, and the customer is not buying anything from the platform.
+ *
+ * What it does collect is the information an operator needs to price and place
+ * the slot: name, phone, wilaya, trade, tier and duration. Those are assembled
+ * into one message the buyer sends himself, so nothing leaves the device until
+ * he presses send in WhatsApp or Telegram.
+ */
+@Composable
+fun AdvertiseDialog(
+    language: AppLanguage,
+    onDismiss: () -> Unit,
+    /** Digits only, with country code, e.g. 213555123456. */
+    whatsappNumber: String = "",
+    telegramUser: String = "",
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val message = advertiseMessage(language)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = modifier.testTag("advertise_dialog"),
+        icon = {
+            Icon(
+                imageVector = Icons.Default.Campaign,
+                contentDescription = null,
+                tint = GoldAccent,
+                modifier = Modifier.size(28.dp)
+            )
+        },
+        title = {
+            Text(
+                text = Localization.vipAdvertiseButton(language),
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = Localization.vipIntro(language),
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = NavyPrimary.copy(alpha = 0.06f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(
+                            text = Localization.advertiseWhatToSend(language),
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        for (line in Localization.advertiseChecklist(language)) {
+                            Text(
+                                text = "• $line",
+                                fontSize = 12.sp,
+                                lineHeight = 18.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    text = Localization.advertiseNoPaymentNote(language),
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (whatsappNumber.isNotBlank()) {
+                    Button(
+                        onClick = {
+                            val url = "https://wa.me/$whatsappNumber?text=" +
+                                Uri.encode(message)
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = WhatsAppGreen),
+                        modifier = Modifier.testTag("advertise_whatsapp_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Chat,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("WhatsApp", fontSize = 12.sp)
+                    }
+                }
+                if (telegramUser.isNotBlank()) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    OutlinedButton(
+                        onClick = {
+                            val url = "https://t.me/$telegramUser"
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        },
+                        modifier = Modifier.testTag("advertise_telegram_button")
+                    ) {
+                        Text("Telegram", fontSize = 12.sp)
+                    }
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(Localization.cancel(language))
+            }
+        }
+    )
+}
+
+/**
+ * The message the buyer sends.
+ *
+ * Written as a filled-in template rather than a blank page: an operator who
+ * receives "أريد إعلان" and nothing else has to ask four questions before he can
+ * quote, and most people never answer them.
+ */
+private fun advertiseMessage(language: AppLanguage): String = when (language) {
+    AppLanguage.AR ->
+        "السلام عليكم، أريد إعلاناً مميزاً في تطبيق حرفي.\n\n" +
+            "الاسم: \n" +
+            "الهاتف: \n" +
+            "الولاية: \n" +
+            "التخصص: \n" +
+            "نوع الإعلان (وطني/ولائي): \n" +
+            "المدة المطلوبة: \n" +
+            "ملاحظات: "
+    AppLanguage.FR ->
+        "Bonjour, je souhaite une annonce en vedette sur Herafi.\n\n" +
+            "Nom : \n" +
+            "Téléphone : \n" +
+            "Wilaya : \n" +
+            "Métier : \n" +
+            "Type d'annonce (national/wilaya) : \n" +
+            "Durée souhaitée : \n" +
+            "Remarques : "
+    AppLanguage.EN ->
+        "Hello, I would like a featured listing on Herafi.\n\n" +
+            "Name: \n" +
+            "Phone: \n" +
+            "Wilaya: \n" +
+            "Trade: \n" +
+            "Listing type (national/wilaya): \n" +
+            "Desired duration: \n" +
+            "Notes: "
+}

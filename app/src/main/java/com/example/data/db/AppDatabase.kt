@@ -8,8 +8,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [CraftsmanEntity::class, ReviewEntity::class, BookmarkEntity::class, UserEntity::class, ServiceRequestEntity::class, CustomerReviewEntity::class],
-    version = 15,
+    entities = [CraftsmanEntity::class, ReviewEntity::class, BookmarkEntity::class, UserEntity::class, ServiceRequestEntity::class, CustomerReviewEntity::class, SponsoredListingEntity::class],
+    version = 16,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -17,6 +17,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun userDao(): UserDao
     abstract fun serviceRequestDao(): ServiceRequestDao
     abstract fun customerReviewDao(): CustomerReviewDao
+    abstract fun sponsoredListingDao(): SponsoredListingDao
 
     companion object {
         private val MIGRATION_4_5 = object : Migration(4, 5) {
@@ -264,6 +265,53 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // The sponsored tab is a read-only cache of paid placements. It is
+                // a new table rather than a column on `craftsmen`: one craftsman
+                // can hold a national slot and a wilaya slot at once, and the tab
+                // outlives the listing it advertises.
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS sponsored_listings (
+                        id TEXT NOT NULL,
+                        craftsmanId TEXT NOT NULL,
+                        tier TEXT NOT NULL,
+                        wilayaCode TEXT,
+                        startsAt INTEGER NOT NULL,
+                        endsAt INTEGER NOT NULL,
+                        craftsmanName TEXT NOT NULL,
+                        categoryKey TEXT NOT NULL,
+                        craftsmanWilayaCode INTEGER NOT NULL,
+                        ratingScore REAL NOT NULL,
+                        ratingCount INTEGER NOT NULL,
+                        isVerified INTEGER NOT NULL,
+                        phone TEXT NOT NULL,
+                        whatsapp TEXT NOT NULL,
+                        description TEXT NOT NULL,
+                        yearsExperience INTEGER NOT NULL,
+                        avatarIndex INTEGER NOT NULL,
+                        PRIMARY KEY(id)
+                    )
+                    """.trimIndent()
+                )
+                // Same names Room derives from the entity: it compares them
+                // literally when it validates a migrated database.
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS sponsored_tier_wilaya_idx " +
+                        "ON sponsored_listings(tier, wilayaCode, endsAt)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS sponsored_craftsman_idx " +
+                        "ON sponsored_listings(craftsmanId)"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS sponsored_ends_idx " +
+                        "ON sponsored_listings(endsAt)"
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -274,7 +322,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "herafi_dz_database.db"
                 )
-                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
+                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
                     .build()
                 INSTANCE = instance
                 instance

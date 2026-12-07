@@ -38,6 +38,7 @@ import kotlinx.coroutines.launch
 enum class MainTab {
     EXPLORE,
     SAVED,
+    VIP,
     ADD_WORKER
 }
 
@@ -164,6 +165,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
+
+    /**
+     * The sponsored tab.
+     *
+     * `visibleSponsoredListings` is rebuilt whenever the wilaya filter changes,
+     * because a wilaya placement is only offered to its own wilaya while a
+     * national one is offered everywhere. `now` is read inside the flow rather
+     * than passed once, so a listing that expires while the page is open stops
+     * being drawn on the next emission instead of waiting for a restart.
+     *
+     * The cache is the source: the page renders from Room and the sync only
+     * refreshes it, so the tab opens offline with the last paid placements.
+     */
+    val sponsoredListings: StateFlow<List<com.example.data.db.SponsoredListingEntity>> =
+        filterState
+            .map { it.selectedWilayaCode }
+            .distinctUntilChanged()
+            .flatMapLatest { wilaya ->
+                val key = if (wilaya == 0) null else wilaya.toString()
+                database.sponsoredListingDao().visibleListings(key, System.currentTimeMillis())
+            }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = emptyList()
+            )
 
     // Pagination is intentionally kept in the ViewModel so Room remains the offline source.
     private val craftsmenPageSize = 20
@@ -580,6 +607,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 dao = AppDatabase.getInstance(getApplication()).craftsmanDao(),
                 api = SupabaseApiProvider.create()
             )
+            // The sponsored tab rides the same tick. It is a separate pull because
+            // it is a separate table, but a page that refreshed on its own timer
+            // would drift from the catalogue it advertises.
+            val sponsored = com.example.data.remote.SponsoredListingSync(
+                dao = AppDatabase.getInstance(getApplication()).sponsoredListingDao(),
+                api = SupabaseApiProvider.create()
+            )
+            var tick = 0
             while (true) {
                 try {
                     kotlinx.coroutines.delay(60_000L)
@@ -589,11 +624,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         }
                         else -> Unit // Keep browsing on cached Room data; next tick retries.
                     }
+                    // Placements change on the order of days, not seconds. Pulling
+                    // them every minute would be one request per user per minute
+                    // for a table that is almost always identical, so the tab is
+                    // refreshed every fifth tick (five minutes) and on first run.
+                    if (tick % 5 == 0) {
+                        runCatching { sponsored.refresh() }
+                    }
+                    tick++
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (_: Throwable) {
                     // Swallow transient failures; the next tick will retry.
                 }
+            }
+        }
+    }
+
+    /** Pulls the sponsored tab once, for the first open of the page. */
+    fun refreshSponsoredListings() {
+        viewModelScope.launch {
+            runCatching {
+                com.example.data.remote.SponsoredListingSync(
+                    dao = AppDatabase.getInstance(getApplication()).sponsoredListingDao(),
+                    api = SupabaseApiProvider.create()
+                ).refresh()
             }
         }
     }
@@ -1004,6 +1059,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun closeSettings() {
         showSettingsDialog.value = false
         passwordUpdateResult.value = null
+    }
+
+    /**
+     * "Advertise here" opens the onboarding page that explains the placement and
+     * hands the buyer a WhatsApp/Telegram conversation.
+     *
+     * The app never takes a payment for a placement: it is a broker, and the
+     * money changes hands outside it (see `docs/monetization-plan.md`). This
+     * state is the single switch the page reads, so the same button works from
+     * the empty tab, the card footer and the pre-login page.
+     */
+    val showAdvertisePage = MutableStateFlow(false)
+
+    fun openAdvertisePage() {
+        showAdvertisePage.value = true
+    }
+
+    fun closeAdvertisePage() {
+        showAdvertisePage.value = false
     }
 
     fun changePassword(newPassword: String) {

@@ -29,6 +29,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Handyman
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Refresh
@@ -94,6 +95,7 @@ import com.example.ui.components.RatingSubmissionDialog
 import com.example.ui.components.ServiceRequestDialog
 import com.example.ui.components.ServiceRequestsDialog
 import com.example.ui.components.SettingsDialog
+import com.example.ui.components.AdvertiseDialog
 import com.example.ui.components.TradeCategoryChips
 import androidx.compose.material.icons.filled.Settings
 import com.example.ui.theme.GoldAccent
@@ -122,8 +124,10 @@ fun HomeScreen(
     val showAuthDialog by viewModel.showAuthDialog.collectAsStateWithLifecycle()
     val showServiceRequestsDialog by viewModel.showServiceRequestsDialog.collectAsStateWithLifecycle()
     val showSettingsDialog by viewModel.showSettingsDialog.collectAsStateWithLifecycle()
+    val showAdvertisePage by viewModel.showAdvertisePage.collectAsStateWithLifecycle()
     val serviceRequests by viewModel.serviceRequests.collectAsStateWithLifecycle()
     val reviewedRequestIds by viewModel.reviewedRequestIds.collectAsStateWithLifecycle()
+    val sponsoredListings by viewModel.sponsoredListings.collectAsStateWithLifecycle()
     val notificationMessage by viewModel.userNotification.collectAsStateWithLifecycle()
     val requestNotificationsEnabled by viewModel.requestNotificationsEnabled.collectAsStateWithLifecycle()
     val notificationIntervalSeconds by viewModel.notificationIntervalSeconds.collectAsStateWithLifecycle()
@@ -311,6 +315,18 @@ fun HomeScreen(
                             selectedTextColor = GoldAccent
                         ),
                         modifier = Modifier.testTag("tab_saved")
+                    )
+
+                    NavigationBarItem(
+                        selected = filterState.activeTab == MainTab.VIP,
+                        onClick = { viewModel.setActiveTab(MainTab.VIP) },
+                        icon = { Icon(Icons.Default.Campaign, contentDescription = null) },
+                        label = { Text(Localization.vipTab(language)) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = GoldAccent,
+                            selectedTextColor = GoldAccent
+                        ),
+                        modifier = Modifier.testTag("tab_vip")
                     )
 
                     NavigationBarItem(
@@ -534,6 +550,16 @@ fun HomeScreen(
                         }
                     }
 
+                    MainTab.VIP -> {
+                        SponsoredScreen(
+                            listings = sponsoredListings,
+                            language = language,
+                            onOpenCraftsman = { id -> viewModel.openCraftsmanDetails(id) },
+                            onAdvertise = { viewModel.openAdvertisePage() },
+                            onRefresh = { viewModel.refreshSponsoredListings() }
+                        )
+                    }
+
                     MainTab.ADD_WORKER -> {
                         AddWorkerScreen(
                             language = language,
@@ -667,6 +693,17 @@ fun HomeScreen(
                         selectedLanguage = settingsSelectedLanguage,
                         onThemeModeChange = { mode -> viewModel.setThemeMode(mode) },
                         onLanguageChange = { code -> viewModel.setLanguage(code) }
+                    )
+                }
+
+                // Advertise page: explains the paid placement and hands the buyer
+                // a WhatsApp/Telegram conversation. No payment is taken here.
+                if (showAdvertisePage) {
+                    AdvertiseDialog(
+                        language = language,
+                        onDismiss = { viewModel.closeAdvertisePage() },
+                        whatsappNumber = com.example.data.remote.AdvertiseContacts.WHATSAPP_NUMBER,
+                        telegramUser = com.example.data.remote.AdvertiseContacts.TELEGRAM_USER
                     )
                 }
 

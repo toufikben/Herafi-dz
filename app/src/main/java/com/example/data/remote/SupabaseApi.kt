@@ -34,6 +34,33 @@ interface SupabaseApi {
         @Query("offset") offset: Int = 0
     ): List<RemoteCraftsman>
 
+    /**
+     * Live sponsored placements, with the craftsman row embedded.
+     *
+     * The select is narrowed to the columns the card draws. Every field in
+     * [RemoteSponsoredListing] therefore carries a default: Moshi treats a
+     * non-default property as required, so a partial select without defaults
+     * fails to decode.
+     *
+     * The window filter is repeated here as well as in the policy. The policy
+     * already hides a dead row from every device, but a cached pull and this
+     * query disagreeing for a few minutes would put an expired placement on
+     * screen; asking for the live rows makes it agree with what the page draws.
+     */
+    @GET("rest/v1/sponsored_listings")
+    @Headers("Accept-Profile: public")
+    suspend fun getLiveSponsoredListings(
+        @Query("select") select: String =
+            "id,craftsman_id,tier,wilaya_code,starts_at,ends_at,is_active," +
+                "craftsmen(name,category_key,wilaya_code,phone,whatsapp,description," +
+                "years_experience,rating_score,rating_count,is_verified)",
+        @Query("is_active") isActive: String = "eq.true",
+        @Query("ends_at") endsAfter: String = "gt.now()",
+        @Query("order") order: String = "tier.asc,ends_at.desc",
+        @Query("limit") limit: Int = 100,
+        @Query("offset") offset: Int = 0
+    ): List<RemoteSponsoredListing>
+
     @POST("rest/v1/reviews")
     @Headers("Content-Profile: public", "Prefer: return=minimal")
     suspend fun createReview(
@@ -278,6 +305,44 @@ data class RemoteCraftsman(
     val rating_score: Double = 0.0,
     val rating_count: Int = 0,
     val is_available: Boolean = true
+)
+
+@JsonClass(generateAdapter = true)
+data class RemoteSponsoredListing(
+    val id: String = "",
+    val craftsman_id: String = "",
+    val tier: String = "national",
+    val wilaya_code: String? = null,
+    val starts_at: String? = null,
+    val ends_at: String? = null,
+    val is_active: Boolean = true,
+    /**
+     * The embedded craftsman row, or null when PostgREST returned the placement
+     * without it (an RLS-hidden row, or a listing whose craftsman was deleted).
+     * A card with no name behind it is not rendered.
+     */
+    val craftsmen: RemoteSponsoredCraftsman? = null
+)
+
+/**
+ * The craftsman columns a sponsored card draws.
+ *
+ * Separate from [RemoteCraftsman] because the embedded select is narrower: a
+ * default on every property is what lets Moshi decode a partial row.
+ */
+@JsonClass(generateAdapter = true)
+data class RemoteSponsoredCraftsman(
+    val name: String = "",
+    val category_key: String = "BUILDER",
+    val wilaya_code: String = "0",
+    val phone: String = "",
+    val whatsapp: String? = null,
+    val description: String = "",
+    val years_experience: Int = 0,
+    val rating_score: Double = 0.0,
+    val rating_count: Int = 0,
+    /** The server's verdict, never the placement's. */
+    val is_verified: Boolean = false
 )
 
 @JsonClass(generateAdapter = true)
