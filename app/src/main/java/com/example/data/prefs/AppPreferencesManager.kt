@@ -23,6 +23,7 @@ object AppPreferencesManager {
     private val KEY_REQUEST_NOTIFICATIONS = booleanPreferencesKey("request_notifications_enabled")
     private val KEY_CRAFTSMEN_NOTIFICATIONS = booleanPreferencesKey("craftsmen_notifications_enabled")
     private val KEY_NOTIFICATION_INTERVAL = stringPreferencesKey("notification_interval_seconds")
+    private val KEY_ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
 
     enum class ThemeMode(val value: String, val displayName: String) {
         SYSTEM("system", "النظام"),
@@ -71,5 +72,20 @@ object AppPreferencesManager {
 
     suspend fun setNotificationIntervalSeconds(context: Context, seconds: Int) {
         context.dataStore.edit { it[KEY_NOTIFICATION_INTERVAL] = seconds.toString() }
+    }
+
+    // The pre-login pages. Stored, not held in memory: the whole point is that
+    // they are shown once, on the first launch, and never again — an in-memory
+    // flag would bring them back on every cold start.
+    //
+    // The default is `false`, so an existing install that upgrades sees them
+    // once. That is deliberate: the pages explain the fourth tab, which is new,
+    // and a user who updated has never seen either.
+
+    fun onboardingDone(context: Context): Flow<Boolean> =
+        context.dataStore.data.map { it[KEY_ONBOARDING_DONE] ?: false }
+
+    suspend fun setOnboardingDone(context: Context, done: Boolean) {
+        context.dataStore.edit { it[KEY_ONBOARDING_DONE] = done }
     }
 }
