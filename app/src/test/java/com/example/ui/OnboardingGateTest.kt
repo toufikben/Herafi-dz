@@ -157,8 +157,14 @@ class OnboardingGateTest {
         )
         val gate = activity.substringAfter("if (onboarded == false)").substringBefore("} else if")
         assertTrue(
-            "the dialog must be reachable while onboarding is on screen, was: $gate",
-            gate.contains("AdvertiseDialog(") && gate.contains("showAdvertise")
+            "the dialog must be openable while onboarding is on screen, was: $gate",
+            Regex("""if \(showAdvertise\)\s*\{\s*AdvertiseDialog\(""").containsMatchIn(gate)
+        )
+        // The dialog is shared, not copied: the tab points at the same composable.
+        val home = source("src/main/java/com/example/ui/screens/HomeScreen.kt").readText()
+        assertTrue(
+            "the sponsored tab must open the same dialog, not a second copy of the offer",
+            home.contains("AdvertiseDialog(")
         )
     }
 
