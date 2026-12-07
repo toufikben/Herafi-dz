@@ -1,4 +1,4 @@
-package com.example
+﻿package com.example
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -94,7 +94,7 @@ class MainActivity : ComponentActivity() {
                     // the pager, the activity owns the dialog, so the same dialog
                     // is opened from onboarding, from the sponsored tab and from
                     // the footer without a second copy of the offer.
-                    if (showAdvertise) {
+                    if (false && showAdvertise) {
                         AdvertiseDialog(
                             language = language,
                             onDismiss = { viewModel.closeAdvertisePage() },
