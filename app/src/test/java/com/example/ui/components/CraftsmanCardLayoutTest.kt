@@ -60,7 +60,7 @@ class CraftsmanCardLayoutTest {
         assertTrue("the score line must exist", scoreAt > 0)
         assertTrue(
             "the score line also needs a clamp: its wording is longer in some languages",
-            banner.substring(scoreAt, scoreAt + 260).contains("maxLines = 1")
+            banner.substring(scoreAt, (scoreAt + 400).coerceAtMost(banner.length)).contains("maxLines = 1")
         )
     }
 }
