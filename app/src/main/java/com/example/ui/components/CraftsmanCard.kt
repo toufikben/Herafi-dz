@@ -231,7 +231,10 @@ fun CraftsmanCard(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     if (isUnrated) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier.weight(1f, fill = false),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
@@ -257,7 +260,10 @@ fun CraftsmanCard(
                             )
                         }
                     } else {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier.weight(1f, fill = false),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
@@ -294,7 +300,9 @@ fun CraftsmanCard(
                                     }",
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = GoldAccent
+                                    color = GoldAccent,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     // 024 makes the count the number of customers; the label
@@ -310,10 +318,20 @@ fun CraftsmanCard(
                     }
 
                     // Experience only: no price is shown anywhere in the app.
+                    // The start padding is the guarantee that this cannot touch
+                    // the score cluster when the score's wording is long: on the
+                    // device in French the two ran together as
+                    // "Très bon0 ans d'expérience" before the cluster was
+                    // allowed to shrink and this line was clamped.
                     Text(
                         text = Localization.yearsExpFormat(language, craftsman.yearsExperience),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .padding(start = 8.dp)
+                            .weight(1f, fill = false)
                     )
                 }
             }

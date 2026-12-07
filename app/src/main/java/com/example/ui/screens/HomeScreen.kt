@@ -287,7 +287,7 @@ fun HomeScreen(
                         icon = { Icon(Icons.Default.Handyman, contentDescription = null) },
                         label = {
                             Text(
-                                text = Localization.allWorkersTab(language),
+                                text = Localization.tabDirectory(language),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -354,7 +354,7 @@ fun HomeScreen(
                         icon = { Icon(Icons.Default.PersonAdd, contentDescription = null) },
                         label = {
                             Text(
-                                text = Localization.addWorkerButton(language),
+                                text = Localization.tabRegister(language),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )

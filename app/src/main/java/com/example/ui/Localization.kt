@@ -94,6 +94,26 @@ object Localization {
         AppLanguage.EN -> "Register a Worker"
     }
 
+    /**
+     * Bottom bar labels are their own strings, not the longer wording used
+     * elsewhere. Each item gets about a quarter of a 360dp screen, which fits
+     * roughly twelve Latin characters; "Tous les artisans" and "Inscrire un
+     * artisan" rendered as "Tous les ar…" and "Inscrire un …" on the device.
+     * Arabic glyphs are narrower and were fine, which is why only the French
+     * pass exposed it.
+     */
+    fun tabDirectory(lang: AppLanguage): String = when (lang) {
+        AppLanguage.AR -> "دليل الحرفيين"
+        AppLanguage.FR -> "Artisans"
+        AppLanguage.EN -> "Craftsmen"
+    }
+
+    fun tabRegister(lang: AppLanguage): String = when (lang) {
+        AppLanguage.AR -> "تسجيل حرفي"
+        AppLanguage.FR -> "S'inscrire"
+        AppLanguage.EN -> "Register"
+    }
+
     fun bookmarksTab(lang: AppLanguage): String = when (lang) {
         AppLanguage.AR -> "المفضلة"
         AppLanguage.FR -> "Favoris"
