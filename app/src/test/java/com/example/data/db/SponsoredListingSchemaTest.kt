@@ -133,9 +133,16 @@ class SponsoredListingSchemaTest {
     fun `an advertisement never buys the verified badge`() {
         // A paying craftsman is not a verified one. The card may show the badge,
         // but it reads it from craftsmen.is_verified, which only the server sets.
+        // Comments are stripped first: the migration *documents* that the badge
+        // comes from craftsmen.is_verified, and a column of the placement's own
+        // is a different thing from a sentence about the right one.
+        val ddl = sql.lineSequence()
+            .filterNot { it.trimStart().startsWith("--") }
+            .joinToString("\n")
+            .replace(Regex("""--[^\n]*"""), "")
         assertFalse(
             "the sponsored table must not carry its own verification column",
-            Regex("""\bis_verified\b""").containsMatchIn(sql)
+            Regex("""\bis_verified\b""").containsMatchIn(ddl)
         )
     }
 }

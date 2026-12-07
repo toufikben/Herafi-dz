@@ -96,14 +96,20 @@ class SponsoredTabClientTest {
     fun `every DAO method is suspend or returns a Flow`() {
         // Room throws IllegalStateException at runtime for a blocking query on the
         // main thread. The build does not catch it, so it is pinned here.
-        val methods = Regex("""fun\s+(\w+)\s*\(""").findAll(daoSource).map { it.groupValues[1] }.toList()
-        assertTrue("the DAO must expose methods", methods.isNotEmpty())
-        for (name in methods) {
-            val head = daoSource.substringBefore("fun $name")
-            val line = daoSource.substring(head.length, minOf(daoSource.length, head.length + 220))
+        // The window starts at the character before the declaration, because the
+        // `suspend` modifier sits to the left of `fun` and a slice beginning at
+        // `fun` would never see it.
+        val declaration = Regex("""fun\s+(\w+)\s*\(""")
+        val matches = declaration.findAll(daoSource).toList()
+        assertTrue("the DAO must expose methods", matches.isNotEmpty())
+        for (match in matches) {
+            val name = match.groupValues[1]
+            val from = maxOf(0, match.range.first - 40)
+            val to = minOf(daoSource.length, match.range.first + 220)
+            val slice = daoSource.substring(from, to)
             assertTrue(
                 "$name must be suspend or return a Flow so Room never blocks the main thread",
-                line.contains("suspend fun") || line.contains("Flow<")
+                slice.contains("suspend fun") || slice.contains("Flow<")
             )
         }
     }
