@@ -224,8 +224,89 @@ object Localization {
         AppLanguage.EN -> "$years yrs experience"
     }
 
-    fun scoreOutOfTenFormat(score: Double): String = String.format("%.1f / 10", score)
+    // --- Onboarding ----------------------------------------------------------
+    //
+    // Shown once, before the app. Four pages, each one answering a question a
+    // new user actually asks before trusting a directory of strangers.
 
+    fun onboardingSkip(lang: AppLanguage): String = when (lang) {
+        AppLanguage.AR -> "تخطّي"
+        AppLanguage.FR -> "Passer"
+        AppLanguage.EN -> "Skip"
+    }
+
+    fun onboardingNext(lang: AppLanguage): String = when (lang) {
+        AppLanguage.AR -> "التالي"
+        AppLanguage.FR -> "Suivant"
+        AppLanguage.EN -> "Next"
+    }
+
+    fun onboardingStart(lang: AppLanguage): String = when (lang) {
+        AppLanguage.AR -> "ابدأ الآن"
+        AppLanguage.FR -> "Commencer"
+        AppLanguage.EN -> "Get started"
+    }
+
+    fun onboardingTitle(lang: AppLanguage, page: Int): String = when (lang) {
+        AppLanguage.AR -> when (page) {
+            0 -> "حرفيون في ولايتك"
+            1 -> "اطلب خدمة، وتابعها"
+            2 -> "تقييم من الطرفين"
+            else -> "أعلن معنا"
+        }
+        AppLanguage.FR -> when (page) {
+            0 -> "Des artisans près de chez vous"
+            1 -> "Demandez, puis suivez"
+            2 -> "Une évaluation à double sens"
+            else -> "Annoncez avec nous"
+        }
+        AppLanguage.EN -> when (page) {
+            0 -> "Craftsmen in your wilaya"
+            1 -> "Request a job, then follow it"
+            2 -> "Rated by both sides"
+            else -> "Advertise with us"
+        }
+    }
+
+    fun onboardingBody(lang: AppLanguage, page: Int): String = when (lang) {
+        AppLanguage.AR -> when (page) {
+            0 -> "دليل حرفيين في 58 ولاية، بلا وسيط وبلا عمولة على الخدمة. " +
+                "تصفّح التخصص والولاية، واتصل مباشرة بمن تختار."
+            1 -> "اكتب ما تحتاجه، أضف صوراً، وحدّد الولاية. الحرفي يقبل أو يعتذر، " +
+                "وأنت تتابع الحالة من الطلب إلى الإنجاز."
+            2 -> "أنت تقيّم الحرفي بعد إتمام العمل، وهو يقيّمك. لا يظهر أي تقييم قبل " +
+                "أن يقيّم الطرفان أو تمضي سبعة أيام، حتى لا يكون التقييم ردّ فعل."
+            else -> "مساحة إعلانية وطنية أو ولائية لحرفي يريد ظهوراً أوسع. " +
+                "أرسل معلوماتك على واتساب أو تلغرام، ونتفق على المدة قبل النشر."
+        }
+        AppLanguage.FR -> when (page) {
+            0 -> "Un annuaire d'artisans dans les 58 wilayas, sans intermédiaire et " +
+                "sans commission sur la prestation. Filtrez par métier et par wilaya, " +
+                "puis appelez directement."
+            1 -> "Décrivez le besoin, ajoutez des photos, précisez la wilaya. L'artisan " +
+                "accepte ou décline, et vous suivez la demande jusqu'à la fin."
+            2 -> "Vous notez l'artisan une fois le travail terminé, il vous note aussi. " +
+                "Aucun avis n'apparaît avant que les deux aient noté, ou avant sept " +
+                "jours : une note ne doit pas être une réaction."
+            else -> "Un espace publicitaire national ou wilaya pour un artisan qui veut " +
+                "plus de visibilité. Envoyez vos informations sur WhatsApp ou Telegram, " +
+                "nous convenons de la durée avant publication."
+        }
+        AppLanguage.EN -> when (page) {
+            0 -> "A directory of craftsmen across all 58 wilayas, with no middleman and " +
+                "no commission on the work. Filter by trade and wilaya, then call directly."
+            1 -> "Describe what you need, add photos, name your wilaya. The craftsman " +
+                "accepts or declines, and you follow the request through to the end."
+            2 -> "You rate the craftsman when the work is done, and he rates you. No " +
+                "review appears until both sides have rated, or seven days pass, so a " +
+                "rating is never a reaction."
+            else -> "A national or wilaya advertising slot for a craftsman who wants " +
+                "wider visibility. Send your details on WhatsApp or Telegram; we agree " +
+                "on the duration before it goes live."
+        }
+    }
+
+    fun scoreOutOfTenFormat(score: Double): String = String.format("%.1f / 10", score)
     fun scoreRatingText(lang: AppLanguage, score: Double): String {
         return when {
             score >= 9.5 -> when (lang) {

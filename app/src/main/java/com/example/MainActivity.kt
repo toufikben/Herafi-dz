@@ -13,6 +13,7 @@ import com.example.data.model.AppLanguage
 import com.example.data.prefs.AppPreferencesManager
 import com.example.ui.MainViewModel
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.OnboardingScreen
 import com.example.ui.theme.HerafiDzTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -23,6 +24,15 @@ class MainActivity : ComponentActivity() {
     private val themeMode = MutableStateFlow(AppPreferencesManager.ThemeMode.SYSTEM)
     private val langCode = MutableStateFlow("ar")
 
+    /**
+     * `null` while the stored flag is still being read.
+     *
+     * The first frame must not guess: settling on `false` would flash the
+     * onboarding pages at a returning user for the frame it takes DataStore to
+     * answer, and settling on `true` would skip them for a new one.
+     */
+    private val onboardingDone = MutableStateFlow<Boolean?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -30,6 +40,11 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             AppPreferencesManager.themeMode(this@MainActivity).collect {
                 themeMode.value = it
+            }
+        }
+        lifecycleScope.launch {
+            AppPreferencesManager.onboardingDone(this@MainActivity).collect {
+                onboardingDone.value = it
             }
         }
         lifecycleScope.launch {
@@ -45,13 +60,39 @@ class MainActivity : ComponentActivity() {
         setContent {
             val mode by themeMode.collectAsState()
             val languageOverride by langCode.collectAsState()
+            val onboarded by onboardingDone.collectAsState()
             val darkTheme = when (mode) {
                 AppPreferencesManager.ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 AppPreferencesManager.ThemeMode.DARK -> true
                 AppPreferencesManager.ThemeMode.LIGHT -> false
             }
             HerafiDzTheme(darkTheme = darkTheme) {
-                HomeScreen(viewModel = viewModel, languageOverride = languageOverride)
+                val language = AppLanguage.entries
+                    .firstOrNull { it.code == languageOverride } ?: AppLanguage.AR
+
+                if (onboarded == false) {
+                    OnboardingScreen(
+                        language = language,
+                        onFinish = {
+                            // Written first, then the flag flips: if the write
+                            // fails the pages stay, which is recoverable. The
+                            // reverse would mark a user as onboarded who never
+                            // saw a page.
+                            lifecycleScope.launch {
+                                AppPreferencesManager.setOnboardingDone(
+                                    this@MainActivity,
+                                    true
+                                )
+                            }
+                        },
+                        onAdvertise = { viewModel.openAdvertisePage() }
+                    )
+                } else if (onboarded == true) {
+                    HomeScreen(viewModel = viewModel, languageOverride = languageOverride)
+                }
+                // onboarded == null: the flag is still loading. Nothing is drawn
+                // for one frame or two, which is invisible next to a flash of the
+                // wrong screen.
             }
         }
     }
