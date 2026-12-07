@@ -106,10 +106,14 @@ fun SponsoredScreen(
                     onOpen = { onOpenCraftsman("remote_${listing.craftsmanId}") }
                 )
             }
-        }
 
-        item(key = "vip_footer") {
-            AdvertiseFooter(language = language, onAdvertise = onAdvertise)
+            // Only below real listings. While the list is empty the card above
+            // already carries the call to action, and showing it twice, once as
+            // a button and once as a bare text link, was the thing the device
+            // walk exposed.
+            item(key = "vip_footer") {
+                AdvertiseFooter(language = language, onAdvertise = onAdvertise)
+            }
         }
     }
 }

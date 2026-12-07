@@ -75,6 +75,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -284,10 +285,16 @@ fun HomeScreen(
                         selected = filterState.activeTab == MainTab.EXPLORE,
                         onClick = { viewModel.setActiveTab(MainTab.EXPLORE) },
                         icon = { Icon(Icons.Default.Handyman, contentDescription = null) },
-                        label = { Text(Localization.allWorkersTab(language)) },
+                        label = {
+                            Text(
+                                text = Localization.allWorkersTab(language),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = NavyPrimary,
-                            selectedTextColor = NavyPrimary
+                            selectedIconColor = GoldAccent,
+                            selectedTextColor = GoldAccent
                         ),
                         modifier = Modifier.testTag("tab_explore")
                     )
@@ -309,7 +316,13 @@ fun HomeScreen(
                                 )
                             }
                         },
-                        label = { Text(Localization.bookmarksTab(language)) },
+                        label = {
+                            Text(
+                                text = Localization.bookmarksTab(language),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = GoldAccent,
                             selectedTextColor = GoldAccent
@@ -321,7 +334,13 @@ fun HomeScreen(
                         selected = filterState.activeTab == MainTab.VIP,
                         onClick = { viewModel.setActiveTab(MainTab.VIP) },
                         icon = { Icon(Icons.Default.Campaign, contentDescription = null) },
-                        label = { Text(Localization.vipTab(language)) },
+                        label = {
+                            Text(
+                                text = Localization.vipTab(language),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = GoldAccent,
                             selectedTextColor = GoldAccent
@@ -333,10 +352,16 @@ fun HomeScreen(
                         selected = filterState.activeTab == MainTab.ADD_WORKER,
                         onClick = { viewModel.setActiveTab(MainTab.ADD_WORKER) },
                         icon = { Icon(Icons.Default.PersonAdd, contentDescription = null) },
-                        label = { Text(Localization.addWorkerButton(language)) },
+                        label = {
+                            Text(
+                                text = Localization.addWorkerButton(language),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = NavyPrimary,
-                            selectedTextColor = NavyPrimary
+                            selectedIconColor = GoldAccent,
+                            selectedTextColor = GoldAccent
                         ),
                         modifier = Modifier.testTag("tab_add_worker")
                     )
