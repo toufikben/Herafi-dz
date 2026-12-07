@@ -94,7 +94,7 @@ class MainActivity : ComponentActivity() {
                     // the pager, the activity owns the dialog, so the same dialog
                     // is opened from onboarding, from the sponsored tab and from
                     // the footer without a second copy of the offer.
-                    if (false && showAdvertise) {
+                    if (showAdvertise) {
                         AdvertiseDialog(
                             language = language,
                             onDismiss = { viewModel.closeAdvertisePage() },
