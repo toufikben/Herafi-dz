@@ -78,7 +78,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val code = settingsSelectedLanguage.value
             return AppLanguage.entries.firstOrNull { it.code == code } ?: AppLanguage.AR
         }
-    val serviceRequests = MutableStateFlow<List<ServiceRequestEntity>>(emptyList())    val showCustomerRatingDialog = MutableStateFlow(false)
+    val serviceRequests = MutableStateFlow<List<ServiceRequestEntity>>(emptyList())
+    val showCustomerRatingDialog = MutableStateFlow(false)
     val customerRatingRequest = MutableStateFlow<ServiceRequestEntity?>(null)
     val userNotification = MutableStateFlow<String?>(null)
     var pendingAuthAction: String? = null // "RATE", "REQUEST_SERVICE", "REQUESTS" or "ACCOUNT"
