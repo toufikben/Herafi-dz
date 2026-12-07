@@ -25,27 +25,50 @@ class SponsoredScreenLayoutTest {
     @Test
     fun `the empty state does not repeat the advertise call to action`() {
         val file = source()
-        // Two "advertise here" buttons stacked, one inside the empty card and
-        // one as a footer text button, both firing onAdvertise. On the device
-        // they read as the same control twice, and the lower one looks like a
-        // link because it carries no button shape.
-        val emptyStart = file.indexOf("private fun EmptyVipCard(")
-        val emptyEnd = file.indexOf("@Composable", emptyStart)
-        assertTrue("EmptyVipCard must exist", emptyStart > 0)
-        val emptyBody = file.substring(emptyStart, emptyEnd)
+
+        // The screenshot showed "أعلن هنا" twice: once as the button inside the
+        // empty card, once as a bare TextButton directly under it. Both fire the
+        // same callback, so the second is not a second action - it is the same
+        // action drawn as a link, which reads as a decoration that happens to be
+        // clickable. The footer belongs only under real listings.
+        val emptyCard = file.indexOf("private fun EmptyVipCard(")
+        assertTrue("EmptyVipCard must exist", emptyCard > 0)
+
+        val footerCallAt = file.indexOf("AdvertiseFooter(language = language, onAdvertise = onAdvertise)")
+        assertTrue("the footer must still exist for the populated list", footerCallAt > 0)
+
+        // The call sits inside the non-empty branch: the `} else {` that closes
+        // the empty branch must come before it.
+        val emptyBranch = file.indexOf("if (listings.isEmpty()) {")
+        assertTrue("the empty branch must exist", emptyBranch > 0)
+        val elseBranch = file.indexOf("} else {", emptyBranch)
+        assertTrue("the populated branch must exist", elseBranch > emptyBranch)
         assertTrue(
-            "the empty card is the only place the call to action belongs while the list is empty",
-            emptyBody.contains("Localization.vipAdvertiseButton(language)")
+            "the advertise footer rendered outside the populated branch, so the " +
+                "empty screen showed the same call to action twice",
+            footerCallAt > elseBranch
         )
 
-        val footerStart = file.indexOf("private fun AdvertiseFooter(")
+        // And it must not be a separate unconditional list item any more.
+        assertFalse(
+            "an unconditional footer item is what produced the duplicate",
+            file.indexOf("item(key = \"vip_footer\")") < elseBranch &&
+                file.indexOf("item(key = \"vip_footer\")") > 0
+        )
+    }
+
+    @Test
+    fun `the empty card keeps a real button, not a text link`() {
+        val file = source()
+        val start = file.indexOf("private fun EmptyVipCard(")
+        val body = file.substring(start, file.indexOf("@Composable", start))
         assertTrue(
-            "the footer must not exist: it duplicates the empty card's button",
-            footerStart < 0
+            "the single remaining control must be a Button so it looks pressable",
+            body.contains("Button(")
         )
         assertFalse(
-            "and no item may render it",
-            file.contains("item(key = \"vip_footer\")")
+            "a TextButton here is the shape that made the duplicate look like a link",
+            body.contains("TextButton(")
         )
     }
 }
