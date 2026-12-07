@@ -34,10 +34,11 @@ class BottomBarLayoutTest {
     @Test
     fun `every label is held to one line so the icons share a baseline`() {
         val bar = barBody(source())
-        val labels = Regex("label = \\{ Text\\(Localization\\.[A-Za-z]+\\(language\\)[^}]*\\}")
+        val labels = Regex("label = \\{\\s*Text\\(\\s*text = Localization\\.[A-Za-z]+\\(language\\)")
             .findAll(bar).count()
-        val singleLine = Regex("label = \\{ Text\\(Localization\\.[A-Za-z]+\\(language\\)[^}]*maxLines = 1")
-            .findAll(bar).count()
+        val singleLine = Regex(
+            "label = \\{\\s*Text\\(\\s*text = Localization\\.[A-Za-z]+\\(language\\),\\s*maxLines = 1"
+        ).findAll(bar).count()
         assertEquals("the bar must carry four labels", 4, labels)
         assertEquals(
             "one label wrapped to two lines and lifted its icon out of line; " +
