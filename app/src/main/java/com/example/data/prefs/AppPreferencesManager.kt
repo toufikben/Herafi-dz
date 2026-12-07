@@ -83,7 +83,7 @@ object AppPreferencesManager {
     // and a user who updated has never seen either.
 
     fun onboardingDone(context: Context): Flow<Boolean> =
-        context.dataStore.data.map { it[KEY_ONBOARDING_DONE] ?: true }
+        context.dataStore.data.map { it[KEY_ONBOARDING_DONE] ?: false }
 
     suspend fun setOnboardingDone(context: Context, done: Boolean) {
         context.dataStore.edit { it[KEY_ONBOARDING_DONE] = done }
