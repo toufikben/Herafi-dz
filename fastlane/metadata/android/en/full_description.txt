@@ -1,0 +1,19 @@
+﻿Herafi is a craftsmen directory for Algeria. It connects the person who needs a job done with the person who does it in their wilaya, with no middleman and no commission on the work.
+
+Why Herafi:
+- All 58 wilayas: filter by wilaya and trade, and see who actually works near you.
+- Direct contact: one button opens the craftsman's phone or WhatsApp, with no in-app messaging.
+- Described requests: write what you need, add photos, name your wilaya, then follow the request through to the end.
+- Rated by both sides: you rate the craftsman when the work is done, and he rates you. No review appears until both sides have rated or seven days pass, so a rating is never a reaction.
+- Verification badges: verified phone and professional verification are shown clearly, and a badge cannot be bought.
+
+Who it is for:
+- Anyone looking for a reliable craftsman in building, electrical work, plumbing, air conditioning, carpentry and more.
+- The craftsman who wants a profile showing his experience, his work and what his customers said.
+
+What the app does not do:
+- It does not collect the price of the work and holds no money. The agreement and the payment happen between you and the craftsman.
+- It does not show a service price: the two parties agree on it.
+- It does not sell reviews or verification badges. The top of the Featured page may carry a paid placement, and the page says so.
+
+Privacy: your phone number appears only in a request you publish, and you can delete your account from Settings at any time.

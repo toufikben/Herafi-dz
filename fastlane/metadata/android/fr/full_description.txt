@@ -1,0 +1,19 @@
+﻿Herafi est l'annuaire des artisans en Algérie : il met en relation celui qui cherche un service et celui qui le propose dans sa wilaya, sans intermédiaire et sans commission sur la prestation.
+
+Pourquoi Herafi :
+- 58 wilayas : filtrez par wilaya et par métier, et voyez qui travaille réellement près de chez vous.
+- Contact direct : un bouton ouvre le téléphone ou WhatsApp de l'artisan, sans messagerie interne.
+- Demande décrite : décrivez le besoin, ajoutez des photos, précisez la wilaya, puis suivez la demande jusqu'à la fin.
+- Évaluation à double sens : vous notez l'artisan une fois le travail terminé, il vous note aussi. Aucun avis n'apparaît avant que les deux aient noté ou avant sept jours, pour qu'une note ne soit pas une réaction.
+- Badges de vérification : téléphone vérifié et vérification professionnelle sont affichés clairement, et un badge ne s'achète pas.
+
+À qui s'adresse l'application :
+- À ceux qui cherchent un artisan fiable en maçonnerie, électricité, plomberie, climatisation, menuiserie et autres.
+- À l'artisan qui veut une fiche présentant son expérience, ses travaux et les avis de ses clients.
+
+Ce que l'application ne fait pas :
+- Elle n'encaisse pas le prix de la prestation et ne détient aucun fonds. L'accord et le paiement ont lieu entre vous et l'artisan.
+- Elle n'affiche pas de tarif de service : le prix est convenu entre les deux parties.
+- Elle ne vend ni avis ni badge de vérification. Le haut de la page « en vedette » peut contenir une annonce payante, et cela est écrit sur la page elle-même.
+
+Confidentialité : votre numéro n'apparaît que dans une demande que vous publiez, et vous pouvez supprimer votre compte depuis les réglages à tout moment.
