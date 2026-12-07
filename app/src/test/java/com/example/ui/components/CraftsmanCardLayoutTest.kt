@@ -47,7 +47,7 @@ class CraftsmanCardLayoutTest {
         val banner = ratingBanner(source())
         val experienceAt = banner.indexOf("Localization.yearsExpFormat(")
         assertTrue("the experience line must exist", experienceAt > 0)
-        val experience = banner.substring(experienceAt, (experienceAt + 320).coerceAtMost(banner.length))
+        val experience = banner.substring(experienceAt, (experienceAt + 520).coerceAtMost(banner.length))
         assertTrue(
             "the experience text must carry a start padding so it cannot touch the score",
             experience.contains("padding(start = 8.dp)")

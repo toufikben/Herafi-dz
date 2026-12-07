@@ -52,8 +52,9 @@ class BarLabelFitTest {
             bar.contains("Localization.tabRegister(language)")
         )
         assertTrue(
-            "the long wording must stay for the places that have room",
-            home.contains("Localization.addWorkerButton(language)")
+            "the long wording must stay where there is room for it: it is the " +
+                "submit button on the registration screen, not only a tab",
+            source("ui/screens/AddWorkerScreen.kt").contains("Localization.addWorkerButton(language)")
         )
     }
 
