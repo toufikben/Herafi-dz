@@ -147,6 +147,22 @@ class OnboardingGateTest {
     }
 
     @Test
+    fun `the advertise dialog is drawn where onboarding can reach it`() {
+        // The dialog used to live only in HomeScreen. The last onboarding page
+        // opens the same state, and HomeScreen is not composed before the gate
+        // opens, so the button did nothing at exactly the moment it matters.
+        assertTrue(
+            "the activity must render the advertise dialog itself",
+            activity.contains("AdvertiseDialog(")
+        )
+        val gate = activity.substringAfter("if (onboarded == false)").substringBefore("} else if")
+        assertTrue(
+            "the dialog must be reachable while onboarding is on screen, was: $gate",
+            gate.contains("AdvertiseDialog(") && gate.contains("showAdvertise")
+        )
+    }
+
+    @Test
     fun `the pages never mention a price for the service`() {
         // The product has no service price on screen: the slot is advertising,
         // and the work is agreed between the two parties. A number here would be

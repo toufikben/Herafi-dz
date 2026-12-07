@@ -11,7 +11,9 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.lifecycleScope
 import com.example.data.model.AppLanguage
 import com.example.data.prefs.AppPreferencesManager
+import com.example.data.remote.AdvertiseContacts
 import com.example.ui.MainViewModel
+import com.example.ui.components.AdvertiseDialog
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.OnboardingScreen
 import com.example.ui.theme.HerafiDzTheme
@@ -69,6 +71,7 @@ class MainActivity : ComponentActivity() {
             HerafiDzTheme(darkTheme = darkTheme) {
                 val language = AppLanguage.entries
                     .firstOrNull { it.code == languageOverride } ?: AppLanguage.AR
+                val showAdvertise by viewModel.showAdvertisePage.collectAsState()
 
                 if (onboarded == false) {
                     OnboardingScreen(
@@ -87,6 +90,18 @@ class MainActivity : ComponentActivity() {
                         },
                         onAdvertise = { viewModel.openAdvertisePage() }
                     )
+                    // Drawn here, not inside OnboardingScreen: the screen owns
+                    // the pager, the activity owns the dialog, so the same dialog
+                    // is opened from onboarding, from the sponsored tab and from
+                    // the footer without a second copy of the offer.
+                    if (showAdvertise) {
+                        AdvertiseDialog(
+                            language = language,
+                            onDismiss = { viewModel.closeAdvertisePage() },
+                            whatsappNumber = AdvertiseContacts.WHATSAPP_NUMBER,
+                            telegramUser = AdvertiseContacts.TELEGRAM_USER
+                        )
+                    }
                 } else if (onboarded == true) {
                     HomeScreen(viewModel = viewModel, languageOverride = languageOverride)
                 }
