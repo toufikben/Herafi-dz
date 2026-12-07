@@ -112,6 +112,112 @@ object Localization {
         AppLanguage.EN -> "Verified Craftsman"
     }
 
+    // --- Sponsored tab -------------------------------------------------------
+
+    fun vipTab(lang: AppLanguage): String = when (lang) {
+        AppLanguage.AR -> "مميّزون"
+        AppLanguage.FR -> "En vedette"
+        AppLanguage.EN -> "Featured"
+    }
+
+    fun vipHeader(lang: AppLanguage): String = when (lang) {
+        AppLanguage.AR -> "إعلانات مميّزة"
+        AppLanguage.FR -> "Annonces en vedette"
+        AppLanguage.EN -> "Featured Listings"
+    }
+
+    fun vipIntro(lang: AppLanguage): String = when (lang) {
+        AppLanguage.AR ->
+            "إعلانات مدفوعة من حرفيين يريدون أن يروهم أكثر. الترتيب هنا مساحة إعلانية، " +
+                "وليس تقييماً — التقييم الحقيقي يبقى في ملف الحرفي."
+        AppLanguage.FR ->
+            "Des annonces payantes d'artisans qui veulent être vus davantage. Cette place " +
+                "est un espace publicitaire, pas une évaluation : la vraie note reste sur la fiche."
+        AppLanguage.EN ->
+            "Paid placements from craftsmen who want to be seen more. This slot is " +
+                "advertising space, not a rating — the real score stays on the profile."
+    }
+
+    fun vipNationalBadge(lang: AppLanguage): String = when (lang) {
+        AppLanguage.AR -> "وطني"
+        AppLanguage.FR -> "National"
+        AppLanguage.EN -> "National"
+    }
+
+    fun vipWilayaBadge(lang: AppLanguage): String = when (lang) {
+        AppLanguage.AR -> "ولائي"
+        AppLanguage.FR -> "Wilaya"
+        AppLanguage.EN -> "Wilaya"
+    }
+
+    fun vipEmpty(lang: AppLanguage): String = when (lang) {
+        AppLanguage.AR -> "لا توجد إعلانات مميّزة الآن. هذا المكان يُكرى لحرفيين يريدون ظهوراً أوسع."
+        AppLanguage.FR -> "Aucune annonce en vedette pour le moment. Cet espace se loue aux artisans qui veulent plus de visibilité."
+        AppLanguage.EN -> "No featured listings right now. This space is rented to craftsmen who want wider visibility."
+    }
+
+    fun vipAdvertiseButton(lang: AppLanguage): String = when (lang) {
+        AppLanguage.AR -> "أعلن هنا"
+        AppLanguage.FR -> "Annoncer ici"
+        AppLanguage.EN -> "Advertise here"
+    }
+
+    fun vipEndsOn(lang: AppLanguage, date: String): String = when (lang) {
+        AppLanguage.AR -> "ينتهي في $date"
+        AppLanguage.FR -> "Jusqu'au $date"
+        AppLanguage.EN -> "Until $date"
+    }
+
+    fun vipViewProfile(lang: AppLanguage): String = when (lang) {
+        AppLanguage.AR -> "عرض الملف"
+        AppLanguage.FR -> "Voir la fiche"
+        AppLanguage.EN -> "View profile"
+    }
+
+    fun advertiseWhatToSend(lang: AppLanguage): String = when (lang) {
+        AppLanguage.AR -> "أرسل هذه المعلومات"
+        AppLanguage.FR -> "Envoyez ces informations"
+        AppLanguage.EN -> "Send these details"
+    }
+
+    fun advertiseChecklist(lang: AppLanguage): List<String> = when (lang) {
+        AppLanguage.AR -> listOf(
+            "الاسم الكامل",
+            "رقم الهاتف",
+            "الولاية",
+            "التخصص",
+            "نوع الإعلان: وطني أم ولائي",
+            "المدة المطلوبة"
+        )
+        AppLanguage.FR -> listOf(
+            "Nom complet",
+            "Numéro de téléphone",
+            "Wilaya",
+            "Métier",
+            "Type d'annonce : national ou wilaya",
+            "Durée souhaitée"
+        )
+        AppLanguage.EN -> listOf(
+            "Full name",
+            "Phone number",
+            "Wilaya",
+            "Trade",
+            "Listing type: national or wilaya",
+            "Desired duration"
+        )
+    }
+
+    fun advertiseNoPaymentNote(lang: AppLanguage): String = when (lang) {
+        AppLanguage.AR ->
+            "لا يُطلب أي دفع داخل التطبيق. نتحدث معك، نتفق على المدة، ثم يُنشر الإعلان."
+        AppLanguage.FR ->
+            "Aucun paiement dans l'application. Nous discutons, nous convenons de la durée, " +
+                "puis l'annonce est publiée."
+        AppLanguage.EN ->
+            "No payment is taken in the app. We talk, agree on the duration, and then the " +
+                "listing goes live."
+    }
+
     fun yearsExpFormat(lang: AppLanguage, years: Int): String = when (lang) {
         AppLanguage.AR -> "$years سنوات خبرة"
         AppLanguage.FR -> "$years ans d'expérience"
