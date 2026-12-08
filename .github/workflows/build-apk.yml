@@ -154,7 +154,9 @@ jobs:
 
             Changes:
             - ${{ github.event.head_commit.message }}
-          files: app/build/outputs/apk/release/app-release.apk
+          files: |
+            app/build/outputs/apk/release/app-release.apk
+            app/build/outputs/bundle/release/app-release.aab
           fail_on_unmatched_files: false
           generate_release_notes: false
         env:
