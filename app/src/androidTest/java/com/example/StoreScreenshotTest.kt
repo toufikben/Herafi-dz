@@ -118,10 +118,48 @@ class StoreScreenshotTest {
             .filter { it.isClickable && textOf(it) == label }
             .maxByOrNull { bounds(it).bottom }
 
-    private fun awaitTab(label: String, timeoutMs: Long = 30_000): AccessibilityNodeInfo? {
+    private fun awaitTab(label: String, timeoutMs: Long = 20_000): AccessibilityNodeInfo? {
         val deadline = SystemClock.uptimeMillis() + timeoutMs
         while (SystemClock.uptimeMillis() < deadline) {
             findTab(label)?.let { return it }
+            Thread.sleep(500)
+        }
+        return null
+    }
+
+    /**
+     * What the accessibility tree actually held, plus the screen itself. A
+     * failed walk has to leave evidence: the previous attempt only said "never
+     * appeared", which cannot tell a missing node from an unreachable window.
+     */
+    private fun dumpEvidence(name: String) {
+        val tree = StringBuilder()
+        for (node in screenNodes()) {
+            tree.append("clickable=").append(node.isClickable)
+                .append(" focusable=").append(node.isFocusable)
+                .append(" cls=").append(node.className?.toString() ?: "")
+                .append(" bounds=").append(bounds(node))
+                .append(" text='").append(textOf(node)).append("'")
+                .append('\n')
+        }
+        File(outputDir, "tree_$name.txt").writeText(tree.toString())
+        runCatching { capture("failure_$name") }
+    }
+
+    /**
+     * The strict match wants a clickable node; if Compose exposed the label as a
+     * plain text node inside the bar, its bounds still point at the item, so the
+     * loose match is used for the coordinate tap.
+     */
+    private fun findTabLoose(label: String): AccessibilityNodeInfo? =
+        screenNodes()
+            .filter { textOf(it).trim() == label.trim() }
+            .maxByOrNull { bounds(it).bottom }
+
+    private fun awaitTabLoose(label: String, timeoutMs: Long = 10_000): AccessibilityNodeInfo? {
+        val deadline = SystemClock.uptimeMillis() + timeoutMs
+        while (SystemClock.uptimeMillis() < deadline) {
+            findTabLoose(label)?.let { return it }
             Thread.sleep(500)
         }
         return null
@@ -131,9 +169,15 @@ class StoreScreenshotTest {
     private fun clickTab(label: String) {
         // Assert.fail is Unit in Kotlin, so `?: fail(...)` would widen the type
         // to Any and the click below would not compile.
-        val node: AccessibilityNodeInfo = awaitTab(label)
-            ?: throw AssertionError("bottom tab '$label' never appeared; see the logcat")
-        if (node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+        val clickable = awaitTab(label)
+        val node: AccessibilityNodeInfo? = clickable ?: awaitTabLoose(label)
+        if (node == null) {
+            dumpEvidence("missing_tab")
+            throw AssertionError(
+                "bottom tab '$label' never appeared; nodes=${screenNodes().size}"
+            )
+        }
+        if (clickable != null && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
             Thread.sleep(2_000)
             return
         }
@@ -155,12 +199,14 @@ class StoreScreenshotTest {
 
     /** Every bottom-bar label must be on screen; a modal sheet would have hidden the bar. */
     private fun assertBottomBarVisible(language: AppLanguage, where: String) {
-        val texts = screenNodes().map { textOf(it) }
-        for ((_, label) in tabLabels(language)) {
-            assertTrue(
-                "the bottom bar is not visible $where: '$label' is missing",
-                texts.any { it == label }
-            )
+        val texts = screenNodes().map { textOf(it).trim() }
+        for ((slug, label) in tabLabels(language)) {
+            if (texts.none { it == label.trim() }) {
+                dumpEvidence("missing_bar_${language.code}_$slug")
+                throw AssertionError(
+                    "the bottom bar is not visible $where: '$label' is missing"
+                )
+            }
         }
     }
 
