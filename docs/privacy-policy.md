@@ -26,12 +26,25 @@
 - تبقى بياناتك ما دام حسابك قائماً.
 - حذف الحساب من داخل الإعدادات يحذف ملفك وطلباتك وتقييماتك.
 
+### حذف حسابك
+1. افتح التطبيق وسجّل الدخول بحسابك.
+2. افتح **الإعدادات** ثم اختر **حذف الحساب**.
+3. أكّد الحذف.
+
+**يُحذف فوراً**: بيانات حسابك (البريد)، وملفك كحرفي (الاسم، الولاية، البلدية،
+الهاتف، واتساب، التخصص، الخبرة، الوصف)، وصور طلباتك، وتقييماتك.
+**يبقى محفوظاً**: لا شيء يُنسب إليك بعد الحذف. تُحفظ الطلبات المُنجزة بلا هوية
+طرفيها سبع سنوات كأثر محاسبي فقط، ثم تُحذف. لا تُحفظ أي صورة.
+
+وإن تعذّر عليك الدخول إلى التطبيق، أرسل طلب الحذف من البريد المسجَّل نفسه إلى
+**toufik.bendjeddah@gmail.com** وننفّذه خلال 7 أيام.
+
 ### حقوقك
 - الاطلاع على بياناتك، تصحيحها، أو حذف حسابك من **الإعدادات ← حذف الحساب**.
-- للتواصل بشأن الخصوصية: (يُضاف بريد الدعم قبل النشر).
+- للتواصل بشأن الخصوصية أو حذف الحساب: **toufik.bendjeddah@gmail.com**.
 
 ### الأطفال
-التطبيق غير موجّه لمن هم دون 13 سنة.
+التطبيق موجّه لمن هم في سن 18 أو أكثر، وغير موجّه للأطفال.
 
 ---
 
@@ -61,12 +74,28 @@
 - La suppression du compte depuis les réglages efface votre fiche, vos demandes et
   vos avis.
 
+### Supprimer votre compte
+1. Ouvrez l'application et connectez-vous.
+2. Ouvrez **Réglages**, puis **Supprimer le compte**.
+3. Confirmez.
+
+**Supprimé immédiatement** : votre compte (adresse e-mail), votre fiche artisan
+(nom, wilaya, commune, téléphone, WhatsApp, métier, expérience, description),
+les photos de vos demandes et vos avis.
+**Conservé** : rien ne reste rattaché à vous. Les demandes terminées sont gardées
+sans identité pendant sept ans (trace comptable), puis supprimées. Aucune photo
+n'est conservée.
+
+Si vous ne pouvez plus vous connecter, envoyez la demande de suppression depuis
+l'adresse e-mail enregistrée à **toufik.bendjeddah@gmail.com** ; elle est traitée
+sous 7 jours.
+
 ### Vos droits
 - Accès, rectification, ou suppression du compte depuis **Réglages → Supprimer le compte**.
-- Contact confidentialité : (adresse de support à ajouter avant publication).
+- Contact confidentialité ou suppression : **toufik.bendjeddah@gmail.com**.
 
 ### Enfants
-L'application ne s'adresse pas aux personnes de moins de 13 ans.
+L'application s'adresse aux personnes de 18 ans et plus et n'est pas destinée aux enfants.
 
 ---
 
@@ -94,9 +123,24 @@ L'application ne s'adresse pas aux personnes de moins de 13 ans.
 - Your data stays while your account exists.
 - Deleting the account from Settings erases your profile, your requests and your reviews.
 
+### Delete your account
+1. Open the app and sign in.
+2. Open **Settings**, then **Delete account**.
+3. Confirm.
+
+**Deleted immediately**: your account (email address), your craftsman profile
+(name, wilaya, commune, phone, WhatsApp, trade, experience, description), the
+photos of your requests, and your reviews.
+**Kept**: nothing remains linked to you. Completed requests are kept without the
+identity of either party for seven years as an accounting record, then deleted.
+No photo is kept.
+
+If you can no longer sign in, send the deletion request from the registered
+address to **toufik.bendjeddah@gmail.com**; it is carried out within 7 days.
+
 ### Your rights
 - Access, correction, or account deletion from **Settings → Delete account**.
-- Privacy contact: (support address to be added before publication).
+- Privacy or deletion contact: **toufik.bendjeddah@gmail.com**.
 
 ### Children
-The app is not directed at anyone under 13.
+The app is for people aged 18 and over and is not directed at children.

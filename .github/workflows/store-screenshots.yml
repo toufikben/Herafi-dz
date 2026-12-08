@@ -91,7 +91,10 @@ jobs:
             # One line on purpose: the emulator runner feeds the script to `sh`
             # line by line, so a backslash continuation leaves a literal `\` as
             # the task name and Gradle fails with "Task '\' not found".
-            ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.example.StoreScreenshotTest --no-daemon
+            # `|| echo` so a failing test still lets the screenshots and the
+            # logcat be pulled: a bare timeout with no artifacts cannot be read.
+            ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.example.StoreScreenshotTest --no-daemon || echo "GRADLE_FAILED"
+            adb logcat -d -t 800 > logcat.txt || true
 
             mkdir -p store-screenshots
             # One line on purpose: the runner hands the script to `sh` one line
@@ -107,11 +110,19 @@ jobs:
             # A 16:9 body at xxhdpi is 1080x~1830 after the system bars.
             test "$(stat -c%s "$f")" -gt 20000 || { echo "::error::$f is too small"; exit 1; }
           done
+          # 3 languages x (directory + 4 tabs) = 15. Fewer means the walk
+          # stopped early, which must not pass silently.
+          COUNT=$(ls store-screenshots/*.png | wc -l)
+          echo "captured $COUNT screenshots"
+          test "$COUNT" -ge 15 || { echo "::error::expected 15 screenshots, got $COUNT"; exit 1; }
 
       - name: Upload screenshots artifact
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: store-screenshots
-          path: store-screenshots/*.png
+          path: |
+            store-screenshots/*.png
+            logcat.txt
           retention-days: 14
           if-no-files-found: error

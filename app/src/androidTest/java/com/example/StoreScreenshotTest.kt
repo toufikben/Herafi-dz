@@ -38,8 +38,9 @@ import java.io.FileOutputStream
  * with `run-as` (the debug build is debuggable); `/sdcard/Android/data` is not
  * readable by the adb shell user on API 30+.
  *
- * The assertions at the end are the point: a run that captures nothing still
- * exits 0 and would leave a green check over a store listing with no pictures.
+ * The first shot of each language is taken unconditionally, before waiting for
+ * anything. When the run fails, that file is the evidence of what the screen
+ * actually showed, instead of a bare timeout with nothing to look at.
  */
 @RunWith(AndroidJUnit4::class)
 class StoreScreenshotTest {
@@ -59,7 +60,9 @@ class StoreScreenshotTest {
     private val languages = listOf("ar", "fr", "en")
 
     private fun capture(name: String): File {
-        compose.waitForIdle()
+        // waitForIdle throws while no Compose hierarchy exists yet; the shot is
+        // still worth taking then, because it shows what is on the screen.
+        runCatching { compose.waitForIdle() }
         // Let the first frame after a tab switch settle: a shot taken during the
         // crossfade shows two screens at half opacity.
         Thread.sleep(1_500)
@@ -71,9 +74,16 @@ class StoreScreenshotTest {
         return file
     }
 
+    private fun directoryVisible(): Boolean = runCatching {
+        compose.onAllNodesWithTag("bottom_navigation_bar")
+            .fetchSemanticsNodes().isNotEmpty()
+    }.getOrDefault(false)
+
     @Test
     fun capturesEveryTabInEveryLanguage() {
         val written = mutableListOf<File>()
+        var everyLanguageReachedTheDirectory = true
+
         for (language in languages) {
             runBlocking {
                 // Onboarding is done and the language is set before the process
@@ -85,17 +95,20 @@ class StoreScreenshotTest {
             }
 
             ActivityScenario.launch(MainActivity::class.java).use {
-                compose.waitUntil(timeoutMillis = 30_000) {
-                    // fetchSemanticsNodes throws while no Compose hierarchy
-                    // exists yet (the activity has launched but setContent has
-                    // not produced a root). That is the normal state during the
-                    // first frames, not a failure.
-                    runCatching {
-                        compose.onAllNodesWithTag("bottom_navigation_bar")
-                            .fetchSemanticsNodes().isNotEmpty()
-                    }.getOrDefault(false)
-                }
+                // Evidence first: this file exists even when the wait below times
+                // out, so a failed run still shows the screen it was stuck on.
+                Thread.sleep(4_000)
+                written += capture("boot_$language")
+
+                val ready = runCatching {
+                    compose.waitUntil(timeoutMillis = 30_000) { directoryVisible() }
+                }.isSuccess
+
                 written += capture("home_$language")
+                if (!ready) {
+                    everyLanguageReachedTheDirectory = false
+                    return@use
+                }
 
                 for (tab in tabs) {
                     compose.onNodeWithTag(tab).performClick()
@@ -109,5 +122,9 @@ class StoreScreenshotTest {
             assertTrue("missing screenshot: ${file.name}", file.exists())
             assertTrue("empty screenshot: ${file.name}", file.length() > 20_000)
         }
+        assertTrue(
+            "the craftsman directory never rendered; see boot_*.png",
+            everyLanguageReachedTheDirectory
+        )
     }
 }
