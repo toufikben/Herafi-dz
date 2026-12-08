@@ -76,15 +76,16 @@ jobs:
             adb shell wm density 420
             adb shell settings put secure show_ime_with_hard_keyboard 0
 
-            ./gradlew connectedDebugAndroidTest \
-              -Pandroid.testInstrumentationRunnerArguments.class=com.example.StoreScreenshotTest \
-              --no-daemon
+            # One line on purpose: the emulator runner feeds the script to `sh`
+            # line by line, so a backslash continuation leaves a literal `\` as
+            # the task name and Gradle fails with "Task '\' not found".
+            ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.example.StoreScreenshotTest --no-daemon
 
             mkdir -p store-screenshots
-            PKG=com.aistudio.algeriacraftsmen.dzmprq
-            for f in $(adb shell run-as "$PKG" ls files/store-screenshots | tr -d '\r'); do
-              adb exec-out run-as "$PKG" cat "files/store-screenshots/$f" > "store-screenshots/$f"
-            done
+            # One line on purpose: the runner hands the script to `sh` one line
+            # at a time, so a multi-line loop or a `PKG=` variable would not
+            # survive to the next line.
+            for f in $(adb shell run-as com.aistudio.algeriacraftsmen.dzmprq ls files/store-screenshots | tr -d '\r'); do adb exec-out run-as com.aistudio.algeriacraftsmen.dzmprq cat "files/store-screenshots/$f" > "store-screenshots/$f"; done
             ls -la store-screenshots
 
       - name: Verify the screenshots are real images
