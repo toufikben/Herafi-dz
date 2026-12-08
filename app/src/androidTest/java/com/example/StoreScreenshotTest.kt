@@ -4,13 +4,17 @@ import android.app.Instrumentation
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.example.data.model.AppLanguage
 import com.example.data.prefs.AppPreferencesManager
+import com.example.ui.Localization
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -28,11 +32,17 @@ import java.io.FileOutputStream
  * screenshot of a hand-built preview would be a picture of code that is not
  * what ships, which is exactly what the store listing must not show.
  *
- * Why raw taps and not the Compose test rule: on a software-rendered emulator
- * the launcher throws ANR dialogs and the notification prompt lands on top, and
- * Compose's wait-until-idle never settles behind them — the first run timed out
- * while the directory was in fact drawn. The bottom bar is four equal columns at
- * a fixed height, so a coordinate tap is both simpler and immune to that.
+ * Why the accessibility tree and not a fixed tap coordinate: the first attempt
+ * guessed a point near the bottom edge, and on a 1080x1920 screen that landed
+ * inside a craftsman card and opened its detail sheet — so three "different"
+ * tabs were three copies of the same sheet. The bottom bar's items carry their
+ * label as text, so the test finds the clickable node with that label and
+ * clicks it, wherever the layout puts it.
+ *
+ * Why not the Compose test rule: on a software-rendered emulator the launcher
+ * hits ANR and its dialog sits over the app, and Compose's wait-until-idle
+ * never settles behind another window. The accessibility tree reports what is
+ * actually on screen, which is what a screenshot is of.
  *
  * Language is the thing being varied. The app persists it in DataStore and the
  * store listing needs a screenshot set per language, and a shot taken in Arabic
@@ -41,7 +51,8 @@ import java.io.FileOutputStream
  *
  * The files land in the app's internal `files/store-screenshots` and are pulled
  * with `adb pull` after `adb root` (the app is installed by the workflow, not by
- * `connectedAndroidTest`, which would uninstall it and take the files with it).
+ * `connectedDebugAndroidTest`, which would uninstall it and take the files with
+ * it).
  */
 @RunWith(AndroidJUnit4::class)
 class StoreScreenshotTest {
@@ -52,29 +63,73 @@ class StoreScreenshotTest {
         File(context.filesDir, "store-screenshots").apply { mkdirs() }
     }
 
-    /**
-     * The bottom bar in [HomeScreen]: directory, saved, sponsored, register.
-     * Equal columns, so the centres are the odd eighths of the width.
-     */
-    private val tabOrder = listOf("explore", "saved", "vip", "add_worker")
+    private val instrumentation: Instrumentation
+        get() = InstrumentationRegistry.getInstrumentation()
 
-    private val languages = listOf("ar", "fr", "en")
+    private val languages = listOf(AppLanguage.AR, AppLanguage.FR, AppLanguage.EN)
+
+    /** The four bottom-bar labels, in bar order, as the app itself renders them. */
+    private fun tabLabels(language: AppLanguage) = listOf(
+        "explore" to Localization.tabDirectory(language),
+        "saved" to Localization.bookmarksTab(language),
+        "vip" to Localization.vipTab(language),
+        "add_worker" to Localization.tabRegister(language)
+    )
 
     private fun capture(name: String): File {
-        val bitmap: Bitmap = InstrumentationRegistry.getInstrumentation()
-            .uiAutomation.takeScreenshot()
+        val bitmap: Bitmap = instrumentation.uiAutomation.takeScreenshot()
         val file = File(outputDir, "$name.png")
         FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
         return file
     }
 
-    private fun tap(column: Int) {
-        val metrics = context.resources.displayMetrics
-        val x = metrics.widthPixels * (2 * column + 1) / 8f
-        // The navigation bar is 80dp; this lands in its middle from the bottom.
-        val y = metrics.heightPixels - 220f
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private fun collect(root: AccessibilityNodeInfo, out: MutableList<AccessibilityNodeInfo>) {
+        out += root
+        for (i in 0 until root.childCount) {
+            root.getChild(i)?.let { collect(it, out) }
+        }
+    }
+
+    private fun screenNodes(): List<AccessibilityNodeInfo> {
+        val root = instrumentation.uiAutomation.rootInActiveWindow ?: return emptyList()
+        val all = mutableListOf<AccessibilityNodeInfo>()
+        collect(root, all)
+        return all
+    }
+
+    private fun textOf(node: AccessibilityNodeInfo): String =
+        node.text?.toString() ?: node.contentDescription?.toString() ?: ""
+
+    /**
+     * The nav item is clickable and sits in the bottom bar, so among the nodes
+     * carrying this label take the clickable one that reaches furthest down.
+     * The same wording can also be a heading on the tab's own screen.
+     */
+    private fun findTab(label: String): AccessibilityNodeInfo? =
+        screenNodes()
+            .filter { it.isClickable && textOf(it) == label }
+            .maxByOrNull { it.boundsInScreen.bottom }
+
+    private fun awaitTab(label: String, timeoutMs: Long = 30_000): AccessibilityNodeInfo? {
+        val deadline = SystemClock.uptimeMillis() + timeoutMs
+        while (SystemClock.uptimeMillis() < deadline) {
+            findTab(label)?.let { return it }
+            Thread.sleep(500)
+        }
+        return null
+    }
+
+    /** Clicks by node first; the bounds tap is the fallback for a node that refuses ACTION_CLICK. */
+    private fun clickTab(label: String) {
+        val node = awaitTab(label) ?: fail("bottom tab '$label' never appeared; see the logcat")
+        if (node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+            Thread.sleep(2_000)
+            return
+        }
+        val rect = node.boundsInScreen
+        val x = rect.exactCenterX()
+        val y = rect.exactCenterY()
         val downTime = SystemClock.uptimeMillis()
         val down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, x, y, 0)
         val up = MotionEvent.obtain(downTime, downTime + 60, MotionEvent.ACTION_UP, x, y, 0)
@@ -85,15 +140,23 @@ class StoreScreenshotTest {
             down.recycle()
             up.recycle()
         }
-        // The screen crossfades; a shot taken during it shows two screens at
-        // half opacity.
         Thread.sleep(2_000)
+    }
+
+    /** Every bottom-bar label must be on screen; a modal sheet would have hidden the bar. */
+    private fun assertBottomBarVisible(language: AppLanguage, where: String) {
+        val texts = screenNodes().map { textOf(it) }
+        for ((_, label) in tabLabels(language)) {
+            assertTrue(
+                "the bottom bar is not visible $where: '$label' is missing",
+                texts.any { it == label }
+            )
+        }
     }
 
     @Test
     fun capturesEveryTabInEveryLanguage() {
         val written = mutableListOf<File>()
-        val instrumentation: Instrumentation = InstrumentationRegistry.getInstrumentation()
 
         for (language in languages) {
             runBlocking {
@@ -102,24 +165,26 @@ class StoreScreenshotTest {
                 // would otherwise photograph the four intro pages for every
                 // language.
                 AppPreferencesManager.setOnboardingDone(context, true)
-                AppPreferencesManager.setLanguage(context, language)
+                AppPreferencesManager.setLanguage(context, language.code)
             }
 
             ActivityScenario.launch(MainActivity::class.java).use {
-                // The directory is fetched from the backend on the first frame;
-                // the splash and the list need a moment on a software renderer.
-                Thread.sleep(10_000)
-                written += capture("boot_$language")
-                written += capture("explore_$language")
+                // The directory is fetched from the backend on the first frame.
+                // The bottom bar appearing is the signal that the screen is up —
+                // a fixed sleep was both slower and less certain.
+                clickTab(tabLabels(language).first().second)
+                assertBottomBarVisible(language, "on the directory")
+                written += capture("explore_${language.code}")
 
-                for (column in 1 until tabOrder.size) {
-                    tap(column)
-                    written += capture("${tabOrder[column]}_$language")
+                for ((slug, label) in tabLabels(language).drop(1)) {
+                    clickTab(label)
+                    assertBottomBarVisible(language, "on the $slug tab")
+                    written += capture("${slug}_${language.code}")
                 }
 
                 // Back to the directory, so the next language starts where this
                 // one did.
-                tap(0)
+                clickTab(tabLabels(language).first().second)
             }
             Thread.sleep(1_000)
         }
@@ -130,17 +195,17 @@ class StoreScreenshotTest {
             assertTrue("empty screenshot: ${file.name}", file.length() > 20_000)
         }
 
-        // 3 languages x (directory + 3 other tabs) + 3 boot shots = 15.
-        assertEquals("unexpected number of screenshots", 15, written.size)
+        // 3 languages x 4 tabs.
+        assertEquals("unexpected number of screenshots", 12, written.size)
 
-        // A tap that misses leaves the same picture three times. Distinct file
-        // lengths are a cheap proof that the screen really changed.
+        // Four tabs must not photograph as the same picture: that is what a
+        // missed tap looks like.
         for (language in languages) {
             val shots = listOf("explore", "saved", "vip", "add_worker")
-                .map { File(outputDir, "${it}_$language.png").length() }
-            assertTrue(
-                "the tabs of $language look identical; the taps missed: $shots",
-                shots.toSet().size >= 3
+                .map { File(outputDir, "${it}_${language.code}.png").length() }
+            assertEquals(
+                "the tabs of ${language.code} do not look distinct: $shots",
+                4, shots.toSet().size
             )
         }
     }

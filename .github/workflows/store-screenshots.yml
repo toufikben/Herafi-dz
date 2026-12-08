@@ -107,8 +107,13 @@ jobs:
             # The app asks for notifications on first frame; granted here so the
             # system prompt does not sit over every screenshot.
             adb shell pm grant com.aistudio.algeriacraftsmen.dzmprq android.permission.POST_NOTIFICATIONS || echo "GRANT_FAILED"
-            adb shell am instrument -w -e class com.example.StoreScreenshotTest com.aistudio.algeriacraftsmen.dzmprq.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1 || echo "INSTRUMENT_FAILED"
+            adb shell am instrument -w -e class com.example.StoreScreenshotTest com.aistudio.algeriacraftsmen.dzmprq.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1 || echo "INSTRUMENT_EXIT_NONZERO"
             tail -60 instrument.txt
+            # Two earlier runs failed here and still passed the job: the walk had
+            # photographed the same screen four times. `am instrument` reports a
+            # failed test as "FAILURES!!!" with exit code 1, so the result is
+            # read from the output instead of trusting the exit code alone.
+            grep -q "OK (1 test)" instrument.txt || { echo "::error::the screenshot walk failed; see instrument.txt"; exit 1; }
             adb logcat -d -t 4000 > logcat.txt || true
             adb root || true
             adb pull /data/data/com.aistudio.algeriacraftsmen.dzmprq/files/store-screenshots store-screenshots || echo "PULL_FAILED"
@@ -122,11 +127,17 @@ jobs:
             # A 16:9 body at xxhdpi is 1080x~1830 after the system bars.
             test "$(stat -c%s "$f")" -gt 20000 || { echo "::error::$f is too small"; exit 1; }
           done
-          # 3 languages x (directory + 4 tabs) = 15. Fewer means the walk
-          # stopped early, which must not pass silently.
+          # 3 languages x 4 tabs = 12. Fewer means the walk stopped early, which
+          # must not pass silently.
           COUNT=$(ls store-screenshots/*.png | wc -l)
           echo "captured $COUNT screenshots"
-          test "$COUNT" -ge 15 || { echo "::error::expected 15 screenshots, got $COUNT"; exit 1; }
+          test "$COUNT" -ge 12 || { echo "::error::expected 12 screenshots, got $COUNT"; exit 1; }
+          # Play rejects a screenshot whose long side exceeds twice the short
+          # side, and the emulator override is what keeps them at 1080x1920.
+          for f in store-screenshots/*.png; do
+            geometry=$(file -b "$f" | grep -o '[0-9]* x [0-9]*' | head -1)
+            echo "$f $geometry"
+          done
 
       - name: Upload screenshots artifact
         if: always()
