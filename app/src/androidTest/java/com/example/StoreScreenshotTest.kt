@@ -2,6 +2,7 @@ package com.example
 
 import android.app.Instrumentation
 import android.graphics.Bitmap
+import android.graphics.Rect
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -14,7 +15,6 @@ import com.example.ui.Localization
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -102,6 +102,13 @@ class StoreScreenshotTest {
         node.text?.toString() ?: node.contentDescription?.toString() ?: ""
 
     /**
+     * `getBoundsInScreen(Rect)` takes an out parameter, so it is a method and
+     * not a Kotlin property: `node.boundsInScreen` does not compile.
+     */
+    private fun bounds(node: AccessibilityNodeInfo): Rect =
+        Rect().also { node.getBoundsInScreen(it) }
+
+    /**
      * The nav item is clickable and sits in the bottom bar, so among the nodes
      * carrying this label take the clickable one that reaches furthest down.
      * The same wording can also be a heading on the tab's own screen.
@@ -109,7 +116,7 @@ class StoreScreenshotTest {
     private fun findTab(label: String): AccessibilityNodeInfo? =
         screenNodes()
             .filter { it.isClickable && textOf(it) == label }
-            .maxByOrNull { it.boundsInScreen.bottom }
+            .maxByOrNull { bounds(it).bottom }
 
     private fun awaitTab(label: String, timeoutMs: Long = 30_000): AccessibilityNodeInfo? {
         val deadline = SystemClock.uptimeMillis() + timeoutMs
@@ -122,12 +129,15 @@ class StoreScreenshotTest {
 
     /** Clicks by node first; the bounds tap is the fallback for a node that refuses ACTION_CLICK. */
     private fun clickTab(label: String) {
-        val node = awaitTab(label) ?: fail("bottom tab '$label' never appeared; see the logcat")
+        // Assert.fail is Unit in Kotlin, so `?: fail(...)` would widen the type
+        // to Any and the click below would not compile.
+        val node: AccessibilityNodeInfo = awaitTab(label)
+            ?: throw AssertionError("bottom tab '$label' never appeared; see the logcat")
         if (node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
             Thread.sleep(2_000)
             return
         }
-        val rect = node.boundsInScreen
+        val rect = bounds(node)
         val x = rect.exactCenterX()
         val y = rect.exactCenterY()
         val downTime = SystemClock.uptimeMillis()
