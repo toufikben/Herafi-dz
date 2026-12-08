@@ -86,8 +86,14 @@ class StoreScreenshotTest {
 
             ActivityScenario.launch(MainActivity::class.java).use {
                 compose.waitUntil(timeoutMillis = 30_000) {
-                    compose.onAllNodesWithTag("bottom_navigation_bar")
-                        .fetchSemanticsNodes().isNotEmpty()
+                    // fetchSemanticsNodes throws while no Compose hierarchy
+                    // exists yet (the activity has launched but setContent has
+                    // not produced a root). That is the normal state during the
+                    // first frames, not a failure.
+                    runCatching {
+                        compose.onAllNodesWithTag("bottom_navigation_bar")
+                            .fetchSemanticsNodes().isNotEmpty()
+                    }.getOrDefault(false)
                 }
                 written += capture("home_$language")
 
