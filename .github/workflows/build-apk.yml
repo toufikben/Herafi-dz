@@ -113,6 +113,36 @@ jobs:
           if-no-files-found: warn
         continue-on-error: true
 
+      # Google Play refuses an APK for a new app: it takes an App Bundle, which
+      # is the same code packaged so Play can split it per device. Built here
+      # rather than locally because the repository is the only place that holds
+      # the upload key.
+      - name: Build release AAB for Google Play
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: ./gradlew bundleRelease --no-daemon
+
+      - name: Verify the AAB carries the upload key
+        run: |
+          AAB=app/build/outputs/bundle/release/app-release.aab
+          test -f "$AAB" || { echo "::error::no AAB was produced"; exit 1; }
+          keytool -printcert -jarfile "$AAB" | grep -i "Owner:" | head -2
+          if keytool -printcert -jarfile "$AAB" | grep -qi "CN=Android Debug"; then
+            echo "::error::The AAB was signed with the debug key; Play would reject it."
+            exit 1
+          fi
+          ls -l "$AAB"
+
+      - name: Upload AAB for Play Console
+        uses: actions/upload-artifact@v4
+        with:
+          name: Herafi-DZ-v${{ steps.version.outputs.version }}-release.aab
+          path: app/build/outputs/bundle/release/app-release.aab
+          retention-days: 3
+          if-no-files-found: error
+
       - name: Create GitHub Release with APK (push to main only)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
