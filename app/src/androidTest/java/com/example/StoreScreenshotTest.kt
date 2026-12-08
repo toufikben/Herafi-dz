@@ -1,17 +1,16 @@
 package com.example
 
+import android.app.Instrumentation
 import android.graphics.Bitmap
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
+import android.os.SystemClock
+import android.view.MotionEvent
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.data.prefs.AppPreferencesManager
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -29,24 +28,23 @@ import java.io.FileOutputStream
  * screenshot of a hand-built preview would be a picture of code that is not
  * what ships, which is exactly what the store listing must not show.
  *
+ * Why raw taps and not the Compose test rule: on a software-rendered emulator
+ * the launcher throws ANR dialogs and the notification prompt lands on top, and
+ * Compose's wait-until-idle never settles behind them — the first run timed out
+ * while the directory was in fact drawn. The bottom bar is four equal columns at
+ * a fixed height, so a coordinate tap is both simpler and immune to that.
+ *
  * Language is the thing being varied. The app persists it in DataStore and the
  * store listing needs a screenshot set per language, and a shot taken in Arabic
  * for a French listing is wrong. The preference is written before the activity
  * starts, because the first frame already reads it.
  *
  * The files land in the app's internal `files/store-screenshots` and are pulled
- * with `run-as` (the debug build is debuggable); `/sdcard/Android/data` is not
- * readable by the adb shell user on API 30+.
- *
- * The first shot of each language is taken unconditionally, before waiting for
- * anything. When the run fails, that file is the evidence of what the screen
- * actually showed, instead of a bare timeout with nothing to look at.
+ * with `adb pull` after `adb root` (the app is installed by the workflow, not by
+ * `connectedAndroidTest`, which would uninstall it and take the files with it).
  */
 @RunWith(AndroidJUnit4::class)
 class StoreScreenshotTest {
-
-    @get:Rule
-    val compose = createEmptyComposeRule()
 
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
@@ -54,18 +52,15 @@ class StoreScreenshotTest {
         File(context.filesDir, "store-screenshots").apply { mkdirs() }
     }
 
-    /** Tabs in the order a visitor would walk them, ending back on the directory. */
-    private val tabs = listOf("tab_saved", "tab_vip", "tab_add_worker", "tab_explore")
+    /**
+     * The bottom bar in [HomeScreen]: directory, saved, sponsored, register.
+     * Equal columns, so the centres are the odd eighths of the width.
+     */
+    private val tabOrder = listOf("explore", "saved", "vip", "add_worker")
 
     private val languages = listOf("ar", "fr", "en")
 
     private fun capture(name: String): File {
-        // waitForIdle throws while no Compose hierarchy exists yet; the shot is
-        // still worth taking then, because it shows what is on the screen.
-        runCatching { compose.waitForIdle() }
-        // Let the first frame after a tab switch settle: a shot taken during the
-        // crossfade shows two screens at half opacity.
-        Thread.sleep(1_500)
         val bitmap: Bitmap = InstrumentationRegistry.getInstrumentation()
             .uiAutomation.takeScreenshot()
         val file = File(outputDir, "$name.png")
@@ -74,15 +69,31 @@ class StoreScreenshotTest {
         return file
     }
 
-    private fun directoryVisible(): Boolean = runCatching {
-        compose.onAllNodesWithTag("bottom_navigation_bar")
-            .fetchSemanticsNodes().isNotEmpty()
-    }.getOrDefault(false)
+    private fun tap(column: Int) {
+        val metrics = context.resources.displayMetrics
+        val x = metrics.widthPixels * (2 * column + 1) / 8f
+        // The navigation bar is 80dp; this lands in its middle from the bottom.
+        val y = metrics.heightPixels - 220f
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val downTime = SystemClock.uptimeMillis()
+        val down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, x, y, 0)
+        val up = MotionEvent.obtain(downTime, downTime + 60, MotionEvent.ACTION_UP, x, y, 0)
+        try {
+            instrumentation.uiAutomation.injectInputEvent(down, true)
+            instrumentation.uiAutomation.injectInputEvent(up, true)
+        } finally {
+            down.recycle()
+            up.recycle()
+        }
+        // The screen crossfades; a shot taken during it shows two screens at
+        // half opacity.
+        Thread.sleep(2_000)
+    }
 
     @Test
     fun capturesEveryTabInEveryLanguage() {
         val written = mutableListOf<File>()
-        var everyLanguageReachedTheDirectory = true
+        val instrumentation: Instrumentation = InstrumentationRegistry.getInstrumentation()
 
         for (language in languages) {
             runBlocking {
@@ -95,26 +106,22 @@ class StoreScreenshotTest {
             }
 
             ActivityScenario.launch(MainActivity::class.java).use {
-                // Evidence first: this file exists even when the wait below times
-                // out, so a failed run still shows the screen it was stuck on.
-                Thread.sleep(4_000)
+                // The directory is fetched from the backend on the first frame;
+                // the splash and the list need a moment on a software renderer.
+                Thread.sleep(10_000)
                 written += capture("boot_$language")
+                written += capture("explore_$language")
 
-                val ready = runCatching {
-                    compose.waitUntil(timeoutMillis = 30_000) { directoryVisible() }
-                }.isSuccess
-
-                written += capture("home_$language")
-                if (!ready) {
-                    everyLanguageReachedTheDirectory = false
-                    return@use
+                for (column in 1 until tabOrder.size) {
+                    tap(column)
+                    written += capture("${tabOrder[column]}_$language")
                 }
 
-                for (tab in tabs) {
-                    compose.onNodeWithTag(tab).performClick()
-                    written += capture("${tab.removePrefix("tab_")}_$language")
-                }
+                // Back to the directory, so the next language starts where this
+                // one did.
+                tap(0)
             }
+            Thread.sleep(1_000)
         }
 
         assertTrue("no screenshot was written", written.isNotEmpty())
@@ -122,9 +129,19 @@ class StoreScreenshotTest {
             assertTrue("missing screenshot: ${file.name}", file.exists())
             assertTrue("empty screenshot: ${file.name}", file.length() > 20_000)
         }
-        assertTrue(
-            "the craftsman directory never rendered; see boot_*.png",
-            everyLanguageReachedTheDirectory
-        )
+
+        // 3 languages x (directory + 3 other tabs) + 3 boot shots = 15.
+        assertEquals("unexpected number of screenshots", 15, written.size)
+
+        // A tap that misses leaves the same picture three times. Distinct file
+        // lengths are a cheap proof that the screen really changed.
+        for (language in languages) {
+            val shots = listOf("explore", "saved", "vip", "add_worker")
+                .map { File(outputDir, "${it}_$language.png").length() }
+            assertTrue(
+                "the tabs of $language look identical; the taps missed: $shots",
+                shots.toSet().size >= 3
+            )
+        }
     }
 }

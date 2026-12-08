@@ -87,6 +87,11 @@ jobs:
             adb shell wm size 1080x1920
             adb shell wm density 420
             adb shell settings put secure show_ime_with_hard_keyboard 0
+            # A software-rendered emulator makes the Pixel Launcher itself hit
+            # ANR, and its "isn't responding" dialog lands on top of the app -
+            # the last run photographed the app correctly but behind that box
+            # and its notification prompt. Both are noise, not the app.
+            adb shell settings put global hide_error_dialogs 1
 
             # Every command is one line: the runner hands the script to `sh`
             # line by line, so continuations and variables do not survive.
@@ -99,6 +104,9 @@ jobs:
             ./gradlew assembleDebug assembleDebugAndroidTest --no-daemon || echo "GRADLE_FAILED"
             adb install -r -t app/build/outputs/apk/debug/app-debug.apk || echo "INSTALL_APP_FAILED"
             adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || echo "INSTALL_TEST_FAILED"
+            # The app asks for notifications on first frame; granted here so the
+            # system prompt does not sit over every screenshot.
+            adb shell pm grant com.aistudio.algeriacraftsmen.dzmprq android.permission.POST_NOTIFICATIONS || echo "GRANT_FAILED"
             adb shell am instrument -w -e class com.example.StoreScreenshotTest com.aistudio.algeriacraftsmen.dzmprq.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1 || echo "INSTRUMENT_FAILED"
             tail -60 instrument.txt
             adb logcat -d -t 4000 > logcat.txt || true
