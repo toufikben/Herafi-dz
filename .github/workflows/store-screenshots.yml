@@ -88,23 +88,27 @@ jobs:
             adb shell wm density 420
             adb shell settings put secure show_ime_with_hard_keyboard 0
 
-            # One line on purpose: the emulator runner feeds the script to `sh`
-            # line by line, so a backslash continuation leaves a literal `\` as
-            # the task name and Gradle fails with "Task '\' not found".
-            # `|| echo` so a failing test still lets the screenshots and the
-            # logcat be pulled: a bare timeout with no artifacts cannot be read.
-            ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.example.StoreScreenshotTest --no-daemon || echo "GRADLE_FAILED"
-            adb logcat -d -t 800 > logcat.txt || true
-
-            mkdir -p store-screenshots
-            # One line on purpose: the runner hands the script to `sh` one line
-            # at a time, so a multi-line loop or a `PKG=` variable would not
-            # survive to the next line.
-            for f in $(adb shell run-as com.aistudio.algeriacraftsmen.dzmprq ls files/store-screenshots | tr -d '\r'); do adb exec-out run-as com.aistudio.algeriacraftsmen.dzmprq cat "files/store-screenshots/$f" > "store-screenshots/$f"; done
+            # Every command is one line: the runner hands the script to `sh`
+            # line by line, so continuations and variables do not survive.
+            #
+            # `connectedDebugAndroidTest` is deliberately NOT used: it
+            # uninstalls the app when it finishes, and the screenshots live in
+            # the app's private storage (`run-as` then fails with "unknown
+            # package"). Installing and running the instrumentation by hand
+            # keeps the app installed so the files can be pulled out.
+            ./gradlew assembleDebug assembleDebugAndroidTest --no-daemon || echo "GRADLE_FAILED"
+            adb install -r -t app/build/outputs/apk/debug/app-debug.apk || echo "INSTALL_APP_FAILED"
+            adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || echo "INSTALL_TEST_FAILED"
+            adb shell am instrument -w -e class com.example.StoreScreenshotTest com.aistudio.algeriacraftsmen.dzmprq.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1 || echo "INSTRUMENT_FAILED"
+            tail -60 instrument.txt
+            adb logcat -d -t 4000 > logcat.txt || true
+            adb root || true
+            adb pull /data/data/com.aistudio.algeriacraftsmen.dzmprq/files/store-screenshots store-screenshots || echo "PULL_FAILED"
             ls -la store-screenshots
 
       - name: Verify the screenshots are real images
         run: |
+          ls -la store-screenshots || true
           for f in store-screenshots/*.png; do
             file "$f"
             # A 16:9 body at xxhdpi is 1080x~1830 after the system bars.
@@ -122,7 +126,8 @@ jobs:
         with:
           name: store-screenshots
           path: |
-            store-screenshots/*.png
+            store-screenshots
             logcat.txt
+            instrument.txt
           retention-days: 14
-          if-no-files-found: error
+          if-no-files-found: warn
