@@ -54,6 +54,18 @@ jobs:
           printf 'SUPABASE_URL=%s\nSUPABASE_ANON_KEY=%s\n' \
             "${SUPABASE_URL}" "${SUPABASE_ANON_KEY}" > .env
 
+      - name: Create a debug keystore
+        run: |
+          # The debug build type signs with <rootDir>/debug.keystore, which is
+          # not in the repository. Without it `validateSigningDebug` fails and
+          # no debug APK (and therefore no instrumented test) can be built.
+          keytool -genkeypair -v \
+            -keystore debug.keystore \
+            -alias androiddebugkey \
+            -storepass android -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
