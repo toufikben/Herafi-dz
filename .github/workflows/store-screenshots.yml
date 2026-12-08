@@ -1,0 +1,104 @@
+# Herafi DZ — store screenshots on a CI emulator
+#
+# The store listing needs a screenshot set per language, and the physical test
+# phone is shared with other inspection sessions, so waiting for it stalls the
+# release. This boots a throwaway emulator on a runner and photographs the real
+# app instead.
+#
+# It is manual-only: a screenshot run is minutes of emulator time and belongs to
+# a release step, not to every push.
+#
+# Required repository secrets: SUPABASE_URL, SUPABASE_ANON_KEY (the app talks to
+# the live backend on first frame).
+
+name: Store screenshots
+
+on:
+  workflow_dispatch:
+
+jobs:
+  screenshots:
+    name: Capture store screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fail early if Supabase secrets are missing
+        if: env.SUPABASE_URL == '' || env.SUPABASE_ANON_KEY == ''
+        run: |
+          echo "::error::Required secrets SUPABASE_URL / SUPABASE_ANON_KEY are empty."
+          exit 1
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Write Supabase secrets to .env
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          printf 'SUPABASE_URL=%s\nSUPABASE_ANON_KEY=%s\n' \
+            "${SUPABASE_URL}" "${SUPABASE_ANON_KEY}" > .env
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Capture screenshots on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            # Force a 16:9 body: Play rejects any screenshot whose sides exceed
+            # 2:1, and a stock Pixel 6 is 1080x2400 (1:2.22).
+            adb shell wm size 1080x1920
+            adb shell wm density 420
+            adb shell settings put secure show_ime_with_hard_keyboard 0
+
+            ./gradlew connectedDebugAndroidTest \
+              -Pandroid.testInstrumentationRunnerArguments.class=com.example.StoreScreenshotTest \
+              --no-daemon
+
+            mkdir -p store-screenshots
+            PKG=com.aistudio.algeriacraftsmen.dzmprq
+            for f in $(adb shell run-as "$PKG" ls files/store-screenshots | tr -d '\r'); do
+              adb exec-out run-as "$PKG" cat "files/store-screenshots/$f" > "store-screenshots/$f"
+            done
+            ls -la store-screenshots
+
+      - name: Verify the screenshots are real images
+        run: |
+          for f in store-screenshots/*.png; do
+            file "$f"
+            # A 16:9 body at xxhdpi is 1080x~1830 after the system bars.
+            test "$(stat -c%s "$f")" -gt 20000 || { echo "::error::$f is too small"; exit 1; }
+          done
+
+      - name: Upload screenshots artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: store-screenshots
+          path: store-screenshots/*.png
+          retention-days: 14
+          if-no-files-found: error
