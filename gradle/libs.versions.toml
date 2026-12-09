@@ -1,4 +1,4 @@
-﻿[versions]
+[versions]
 agp = "9.1.1"
 coreKtx = "1.18.0"
 securityCrypto = "1.1.0-alpha06"
