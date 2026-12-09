@@ -69,6 +69,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import android.app.Activity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.platform.testTag
@@ -141,6 +142,7 @@ fun HomeScreen(
     val passwordUpdateResult by viewModel.passwordUpdateResult.collectAsStateWithLifecycle()
     val settingsThemeMode by viewModel.settingsThemeMode.collectAsStateWithLifecycle()
     val settingsSelectedLanguage by viewModel.settingsSelectedLanguage.collectAsStateWithLifecycle()
+    val proUiState by viewModel.proUiState.collectAsStateWithLifecycle()
 
     val language = AppLanguage.entries.firstOrNull { it.code == languageOverride } ?: filterState.selectedLanguage
     val layoutDirection = if (language.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
@@ -717,7 +719,10 @@ fun HomeScreen(
                         themeMode = settingsThemeMode,
                         selectedLanguage = settingsSelectedLanguage,
                         onThemeModeChange = { mode -> viewModel.setThemeMode(mode) },
-                        onLanguageChange = { code -> viewModel.setLanguage(code) }
+                        onLanguageChange = { code -> viewModel.setLanguage(code) },
+                        proState = proUiState,
+                        onBuyProMonthly = { (context as? Activity)?.let { viewModel.buyPro(it, "pro_monthly") } },
+                        onBuyProAnnual = { (context as? Activity)?.let { viewModel.buyPro(it, "pro_annual") } }
                     )
                 }
 

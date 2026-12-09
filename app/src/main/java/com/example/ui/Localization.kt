@@ -796,6 +796,19 @@ object Localization {
                     AppLanguage.FR -> "Veuillez saisir un numéro de téléphone"
                     AppLanguage.EN -> "Please enter a phone number"
                 }
+                "pro_section_title" -> when (lang) { AppLanguage.AR -> "Herafi Pro"; AppLanguage.FR -> "Herafi Pro"; AppLanguage.EN -> "Herafi Pro" }
+                "pro_status_free" -> when (lang) { AppLanguage.AR -> "أنت على الخطة المجانية"; AppLanguage.FR -> "Vous êtes sur le forfait gratuit"; AppLanguage.EN -> "You are on the free plan" }
+                "pro_status_active" -> when (lang) { AppLanguage.AR -> "اشتراك Pro نشط حتى $date"; AppLanguage.FR -> "Abonnement Pro actif jusqu'au $date"; AppLanguage.EN -> "Pro subscription active until $date" }
+                "pro_status_active_no_renew" -> when (lang) { AppLanguage.AR -> "نشط حتى $date (لن يتجدد تلقائياً)"; AppLanguage.FR -> "Actif jusqu'au $date (ne se renouvellera pas)"; AppLanguage.EN -> "Active until $date (won't renew)" }
+                "pro_benefits" -> when (lang) { AppLanguage.AR -> "3 تخصصات · حتى 20 صورة · أولوية الظهور"; AppLanguage.FR -> "3 spécialités · jusqu'à 20 photos · mise en avant"; AppLanguage.EN -> "3 specialties · up to 20 photos · featured placement" }
+                "pro_monthly_button" -> when (lang) { AppLanguage.AR -> "اشتراك شهري — 900 دج"; AppLanguage.FR -> "Mensuel — 900 DA"; AppLanguage.EN -> "Monthly — 900 DZD" }
+                "pro_annual_button" -> when (lang) { AppLanguage.AR -> "اشتراك سنوي — 9 000 دج (شهران مجاناً)"; AppLanguage.FR -> "Annuel — 9 000 DA (2 mois offerts)"; AppLanguage.EN -> "Yearly — 9,000 DZD (2 months free)" }
+                "pro_note_play" -> when (lang) { AppLanguage.AR -> "يتم الدفع عبر Google Play. يمكنك الإلغاء في أي وقت من إعدادات Google Play."; AppLanguage.FR -> "Paiement via Google Play. Annulable à tout moment depuis les paramètres Google Play."; AppLanguage.EN -> "Payment via Google Play. Cancel anytime in Google Play settings." }
+                "pro_error_billing" -> when (lang) { AppLanguage.AR -> "خدمة الدفع غير متاحة حالياً. حاول لاحقاً."; AppLanguage.FR -> "Le paiement est indisponible pour le moment. Réessayez plus tard."; AppLanguage.EN -> "Billing is unavailable right now. Try again later." }
+                "pro_error_purchase" -> when (lang) { AppLanguage.AR -> "تعذر إتمام الشراء. حاول مرة أخرى."; AppLanguage.FR -> "L'achat n'a pas abouti. Réessayez."; AppLanguage.EN -> "The purchase didn't complete. Try again." }
+                "pro_error_verify" -> when (lang) { AppLanguage.AR -> "تم الدفع لكن تعذر التحقق من الاشتراك. تواصل معنا."; AppLanguage.FR -> "Paiement effectué mais vérification impossible. Contactez-nous."; AppLanguage.EN -> "Payment went through but verification failed. Contact us." }
+                "pro_error_products" -> when (lang) { AppLanguage.AR -> "المنتجات غير متاحة حالياً. حاول لاحقاً."; AppLanguage.FR -> "Produits indisponibles pour le moment. Réessayez plus tard."; AppLanguage.EN -> "Products are unavailable right now. Try again later." }
+                "pro_loading" -> when (lang) { AppLanguage.AR -> "جارٍ التحقق من الاشتراك…"; AppLanguage.FR -> "Vérification de l'abonnement…"; AppLanguage.EN -> "Checking your subscription…" }
                 else -> key
             }
             var result = raw

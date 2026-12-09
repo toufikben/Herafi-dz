@@ -59,6 +59,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private lateinit var serviceRequestRepository: ServiceRequestRepository
     private lateinit var database: AppDatabase
 
+    private val proBilling = com.example.data.billing.ProBilling(application, viewModelScope)
+
+    /** Entitlement + purchase state for the Pro section in Settings. */
+    val proUiState = proBilling.state
+
     val currentUser = MutableStateFlow<com.example.data.db.UserEntity?>(null)
     val showAuthDialog = MutableStateFlow(false)
     val showServiceRequestsDialog = MutableStateFlow(false)
@@ -87,6 +92,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     init {
         val database = AppDatabase.getInstance(application)
         this.database = database
+        proBilling.connect()
+        proBilling.refreshEntitlement()
         repository = CraftsmanRepository(database.craftsmanDao())
         userRepository = com.example.data.UserRepository(database.userDao(), application)
         serviceRequestRepository = ServiceRequestRepository(
@@ -1053,6 +1060,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 isCraftsmanAvailable.value = local?.isAvailable ?: true
             }
         }
+        // Entitlement may have changed server-side since the last read.
+        proBilling.refreshEntitlement()
         showSettingsDialog.value = true
     }
 
@@ -1060,6 +1069,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         showSettingsDialog.value = false
         passwordUpdateResult.value = null
     }
+
+    /** Launch the Play Billing flow for the Pro subscription (monthly or annual). */
+    fun buyPro(activity: android.app.Activity, productId: String) {
+        proBilling.launchPurchase(activity, productId)
+    }
+
+    fun refreshProEntitlement() = proBilling.refreshEntitlement()
 
     /**
      * "Advertise here" opens the onboarding page that explains the placement and
@@ -1378,5 +1394,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             minRatingScore = 0.0,
             sortOption = SortOption.HIGHEST_RATED
         )
+    }
+
+    override fun onCleared() {
+        proBilling.release()
+        super.onCleared()
     }
 }

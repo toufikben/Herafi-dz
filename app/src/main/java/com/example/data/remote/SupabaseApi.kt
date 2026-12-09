@@ -61,6 +61,15 @@ interface SupabaseApi {
         @Query("offset") offset: Int = 0
     ): List<RemoteSponsoredListing>
 
+    @GET("rest/v1/subscriptions")
+    @Headers("Accept-Profile: public")
+    suspend fun getMySubscription(
+        // RLS already restricts this to the caller's own rows.
+        @Query("select") select: String = "status,product_id,expires_at,auto_renew,updated_at",
+        @Query("order") order: String = "expires_at.desc.nullslast",
+        @Query("limit") limit: Int = 1
+    ): List<RemoteSubscription>
+
     @POST("rest/v1/reviews")
     @Headers("Content-Profile: public", "Prefer: return=minimal")
     suspend fun createReview(
@@ -547,3 +556,14 @@ object SupabaseApiProvider {
             .create(SupabaseApi::class.java)
     }
 }
+
+/** Latest subscription row for the signed-in craftsman, as written by the
+ * verify-play-purchase Edge Function. Absent row = never subscribed. */
+@JsonClass(generateAdapter = true)
+data class RemoteSubscription(
+    val status: String = "expired",
+    val product_id: String = "",
+    val expires_at: String? = null,
+    val auto_renew: Boolean = false,
+    val updated_at: String? = null
+)

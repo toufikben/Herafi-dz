@@ -57,6 +57,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.data.billing.ProError
+import com.example.data.billing.ProUiState
 import com.example.data.db.CraftsmanEntity
 import com.example.data.db.UserEntity
 import com.example.data.model.AlgeriaWilayas
@@ -96,7 +98,10 @@ fun SettingsDialog(
     themeMode: String = "system",
     selectedLanguage: String = "ar",
     onThemeModeChange: (String) -> Unit = {},
-    onLanguageChange: (String) -> Unit = {}
+    onLanguageChange: (String) -> Unit = {},
+    proState: ProUiState? = null,
+    onBuyProMonthly: () -> Unit = {},
+    onBuyProAnnual: () -> Unit = {}
 ) {
     // A dialog, not an AlertDialog: AlertDialog centres a title over the
     // content and wraps everything in a 560dp-wide card, so the settings page
@@ -179,6 +184,15 @@ fun SettingsDialog(
                     )
                     HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
                     if (isCraftsman) {
+                        if (proState != null) {
+                            ProSection(
+                                proState = proState,
+                                language = language,
+                                onBuyMonthly = onBuyProMonthly,
+                                onBuyAnnual = onBuyProAnnual
+                            )
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+                        }
                         CraftsmanSection(
                             isAvailable = isCraftsmanAvailable,
                             craftsmenNotificationEnabled = craftsmenNotificationEnabled,
@@ -700,5 +714,96 @@ private fun ToggleRow(
             )
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+/** Formats an ISO-8601 timestamp from the subscriptions table as a short date (yyyy-MM-dd). */
+private fun proExpiryDate(expiresAt: String?): String? =
+    expiresAt?.takeIf { it.length >= 10 }?.take(10)
+
+/**
+ * Herafi Pro upsell / entitlement card for craftsmen. No local acknowledge:
+ * purchases are verified server-side (Edge Function) before this flips to the
+ * active state.
+ */
+@Composable
+private fun ProSection(
+    proState: ProUiState,
+    language: AppLanguage,
+    onBuyMonthly: () -> Unit,
+    onBuyAnnual: () -> Unit
+) {
+    SectionHeader(icon = Icons.Default.Star, title = Localization.Ui.text("pro_section_title", language))
+
+    if (proState.loading) {
+        Text(
+            text = Localization.Ui.text("pro_loading", language),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        return
+    }
+
+    val expiry = proExpiryDate(proState.expiresAt)
+    val statusText = when {
+        proState.active && expiry != null && proState.autoRenew ->
+            Localization.Ui.text("pro_status_active", language, "date" to expiry)
+        proState.active && expiry != null ->
+            Localization.Ui.text("pro_status_active_no_renew", language, "date" to expiry)
+        proState.active -> Localization.Ui.text("pro_status_active", language, "date" to (expiry ?: ""))
+        else -> Localization.Ui.text("pro_status_free", language)
+    }
+
+    Text(
+        text = statusText,
+        style = MaterialTheme.typography.bodyMedium,
+        fontWeight = FontWeight.Medium,
+        color = if (proState.active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+    )
+    Spacer(modifier = Modifier.height(4.dp))
+    Text(
+        text = Localization.Ui.text("pro_benefits", language),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+
+    if (!proState.active) {
+        Spacer(modifier = Modifier.height(12.dp))
+        Button(
+            onClick = onBuyAnnual,
+            enabled = !proState.purchasing && proState.productsAvailable,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(Localization.Ui.text("pro_annual_button", language))
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = onBuyMonthly,
+            enabled = !proState.purchasing && proState.productsAvailable,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(Localization.Ui.text("pro_monthly_button", language))
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = Localization.Ui.text("pro_note_play", language),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+
+    proState.error?.let { error ->
+        Spacer(modifier = Modifier.height(8.dp))
+        val key = when (error) {
+            ProError.BILLING_UNAVAILABLE -> "pro_error_billing"
+            ProError.PURCHASE_FAILED -> "pro_error_purchase"
+            ProError.VERIFY_FAILED -> "pro_error_verify"
+            ProError.PRODUCTS_UNAVAILABLE -> "pro_error_products"
+        }
+        Text(
+            text = Localization.Ui.text(key, language),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error
+        )
     }
 }
