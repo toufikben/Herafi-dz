@@ -811,6 +811,16 @@ object Localization {
                 "boost_national_button" -> when (lang) { AppLanguage.AR -> "إعلان وطني — 2 500 دج"; AppLanguage.FR -> "National — 2 500 DA"; AppLanguage.EN -> "National — 2,500 DZD" }
                 "boost_wilaya_button" -> when (lang) { AppLanguage.AR -> "إعلان ولائي — 1 200 دج"; AppLanguage.FR -> "Wilaya — 1 200 DA"; AppLanguage.EN -> "Wilaya — 1,200 DZD" }
                 "boost_note_play" -> when (lang) { AppLanguage.AR -> "يتم الدفع عبر Google Play ويظهر إعلانك خلال ثوانٍ بعد التحقق."; AppLanguage.FR -> "Paiement via Google Play ; votre annonce paraît quelques secondes après vérification."; AppLanguage.EN -> "Payment via Google Play; your listing appears seconds after verification." }
+                "ad_request_button" -> when (lang) { AppLanguage.AR -> "اطلب إعلاناً لهذا المحل"; AppLanguage.FR -> "Demander une annonce pour ce profil"; AppLanguage.EN -> "Request an ad for this shop" }
+                "ad_request_tier_title" -> when (lang) { AppLanguage.AR -> "اختر نوع الإعلان"; AppLanguage.FR -> "Choisissez le type d'annonce"; AppLanguage.EN -> "Choose ad type" }
+                "ad_request_sent_ok" -> when (lang) { AppLanguage.AR -> "تم إرسال طلب الإعلان. سنراجعه ونفعّله قريبًا."; AppLanguage.FR -> "Demande envoyée. Nous la vérifierons et l'activerons bientôt."; AppLanguage.EN -> "Ad request sent. We will review and activate it soon." }
+                "ad_request_failed" -> when (lang) { AppLanguage.AR -> "تعذر إرسال الطلب. تحقق من الاتصال وحاول مجددًا."; AppLanguage.FR -> "Envoi impossible. Vérifiez votre connexion et réessayez."; AppLanguage.EN -> "Could not send the request. Check your connection and try again." }
+                "ad_request_duplicate" -> when (lang) { AppLanguage.AR -> "لديك طلب إعلان معلّق من قبل لنفس النوع."; AppLanguage.FR -> "Vous avez déjà une demande en attente pour ce type."; AppLanguage.EN -> "You already have a pending request for this ad type." }
+                "ad_admin_title" -> when (lang) { AppLanguage.AR -> "طلبات إعلانات بانتظار موافقتك"; AppLanguage.FR -> "Demandes d'annonces en attente"; AppLanguage.EN -> "Ad requests awaiting your approval" }
+                "ad_approve" -> when (lang) { AppLanguage.AR -> "تفعيل"; AppLanguage.FR -> "Activer"; AppLanguage.EN -> "Activate" }
+                "ad_reject" -> when (lang) { AppLanguage.AR -> "رفض"; AppLanguage.FR -> "Refuser"; AppLanguage.EN -> "Reject" }
+                "ad_approve_ok" -> when (lang) { AppLanguage.AR -> "تم تفعيل الإعلان"; AppLanguage.FR -> "Annonce activée"; AppLanguage.EN -> "Ad activated" }
+                "ad_reject_ok" -> when (lang) { AppLanguage.AR -> "تم رفض الطلب"; AppLanguage.FR -> "Demande refusée"; AppLanguage.EN -> "Request rejected" }
                 else -> key
             }
             var result = raw

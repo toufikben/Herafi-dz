@@ -77,6 +77,11 @@ fun SponsoredScreen(
     onOpenCraftsman: (String) -> Unit,
     onAdvertise: () -> Unit,
     onRefresh: () -> Unit,
+    /** Operator queue (030); empty for everyone else. */
+    pendingRequests: List<com.example.data.remote.RemoteAdRequest> = emptyList(),
+    isOperator: Boolean = false,
+    onApproveRequest: (String) -> Unit = {},
+    onRejectRequest: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     // Placements change daily, not by the second: one pull when the tab first
@@ -92,6 +97,25 @@ fun SponsoredScreen(
     ) {
         item(key = "vip_header") {
             VipHeader(language = language)
+        }
+
+        if (isOperator && pendingRequests.isNotEmpty()) {
+            item(key = "admin_ad_title") {
+                Text(
+                    text = Localization.Ui.text("ad_admin_title", language),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.testTag("admin_ad_requests")
+                )
+            }
+            items(pendingRequests, key = { "adreq_" + it.id }) { req ->
+                AdminAdRequestCard(
+                    request = req,
+                    language = language,
+                    onApprove = { onApproveRequest(req.id) },
+                    onReject = { onRejectRequest(req.id) }
+                )
+            }
         }
 
         if (listings.isEmpty()) {
@@ -375,4 +399,65 @@ private fun wilayaLabel(code: Int, language: AppLanguage): String =
 private fun formatDate(epochMillis: Long): String {
     val formatter = SimpleDateFormat("yyyy-MM-dd", Locale.US)
     return formatter.format(Date(epochMillis))
+}
+
+/**
+ * One pending ad request in the operator queue (030). Rendered only for the
+ * operator; the server re-checks the email inside the approval RPCs, so this
+ * card is a convenience, not the guard.
+ */
+@Composable
+private fun AdminAdRequestCard(
+    request: com.example.data.remote.RemoteAdRequest,
+    language: AppLanguage,
+    onApprove: () -> Unit,
+    onReject: () -> Unit
+) {
+    val craftsman = request.craftsmen
+    val tierText = if (request.tier == "national") {
+        Localization.vipNationalBadge(language)
+    } else {
+        Localization.vipWilayaBadge(language)
+    }
+    val dateText = request.requested_at?.take(10)
+        ?: request.created_at?.take(10)
+        ?: ""
+    Card(
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("admin_ad_request_${request.id}")
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(
+                text = craftsman?.name?.takeIf { it.isNotBlank() } ?: request.craftsman_id,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleSmall
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = if (dateText.isNotBlank()) "$tierText • $dateText" else tierText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = onApprove,
+                    modifier = Modifier.weight(1f).testTag("ad_approve_${request.id}")
+                ) {
+                    Text(Localization.Ui.text("ad_approve", language))
+                }
+                OutlinedButton(
+                    onClick = onReject,
+                    modifier = Modifier.weight(1f).testTag("ad_reject_${request.id}")
+                ) {
+                    Text(Localization.Ui.text("ad_reject", language))
+                }
+            }
+        }
+    }
 }

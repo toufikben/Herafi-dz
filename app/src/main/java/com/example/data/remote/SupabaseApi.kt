@@ -70,6 +70,35 @@ interface SupabaseApi {
         @Query("limit") limit: Int = 1
     ): List<RemoteSubscription>
 
+    /** One-tap ad request from the craftsman's own profile (030). RLS forces
+     *  craftsman_id to be a row the caller owns; any other insert is refused. */
+    @POST("rest/v1/ad_requests")
+    @Headers("Content-Profile: public", "Prefer: return=minimal")
+    suspend fun createAdRequest(@Body body: AdRequestInsertBody)
+
+    /**
+     * Pending ad requests for the operator queue. RLS already restricts the
+     * rows: everyone else sees only their own, the operator sees the queue.
+     */
+    @GET("rest/v1/ad_requests")
+    @Headers("Accept-Profile: public")
+    suspend fun getPendingAdRequests(
+        @Query("select") select: String =
+            "id,craftsman_id,tier,status,requested_at,created_at," +
+                "craftsmen(name,phone,whatsapp,wilaya_code,category_key)",
+        @Query("status") status: String = "eq.pending",
+        @Query("order") order: String = "requested_at.asc",
+        @Query("limit") limit: Int = 100
+    ): List<RemoteAdRequest>
+
+    /** Operator decisions (030). The RPCs re-check the operator email server-side. */
+    @POST("rest/v1/rpc/approve_ad_request")
+    suspend fun approveAdRequest(@Body body: Map<String, String>): String
+
+    @POST("rest/v1/rpc/reject_ad_request")
+    @Headers("Prefer: return=minimal")
+    suspend fun rejectAdRequest(@Body body: Map<String, String>)
+
     @POST("rest/v1/reviews")
     @Headers("Content-Profile: public", "Prefer: return=minimal")
     suspend fun createReview(
@@ -485,6 +514,13 @@ data class EmbeddedCraftsman(
  * read the freshest token and renew an expired one without depending on the repository
  * (which would create a cycle).
  */
+/** Operator (the person who approves ad requests) — client-side gate only;
+ *  the server re-checks this email inside the approval RPCs (030). */
+const val OPERATOR_EMAIL = "www.toufik.bendjeddah@gmail.com"
+
+fun isOperatorEmail(email: String?): Boolean =
+    email?.trim()?.equals(OPERATOR_EMAIL, ignoreCase = true) == true
+
 object SupabaseSessionBridge {
     @Volatile
     var tokenProvider: (() -> String?)? = null
@@ -566,4 +602,24 @@ data class RemoteSubscription(
     val expires_at: String? = null,
     val auto_renew: Boolean = false,
     val updated_at: String? = null
+)
+
+/** Body of an ad request (030). Only the owned craftsman row + tier: every
+ *  display field is read back from that row, never trusted from the client. */
+@JsonClass(generateAdapter = true)
+data class AdRequestInsertBody(
+    val craftsman_id: String,
+    val tier: String
+)
+
+/** One pending ad request in the operator queue (030). */
+@JsonClass(generateAdapter = true)
+data class RemoteAdRequest(
+    val id: String = "",
+    val craftsman_id: String = "",
+    val tier: String = "wilaya",
+    val status: String = "pending",
+    val requested_at: String? = null,
+    val created_at: String? = null,
+    val craftsmen: RemoteSponsoredCraftsman? = null
 )

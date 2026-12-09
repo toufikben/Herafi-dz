@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Message
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -43,8 +45,13 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,7 +91,11 @@ fun CraftsmanDetailSheet(
     onDismiss: () -> Unit,
     onToggleBookmark: () -> Unit,
     onShareProfile: () -> Unit,
-    onRequestService: () -> Unit
+    onRequestService: () -> Unit,
+    /** True when the signed-in user owns this listing; gates the ad-request button (030). */
+    isOwnProfile: Boolean = false,
+    /** Tier ("national"/"wilaya") ad request, owner-only action; null hides the button. */
+    onRequestAdvertise: ((String) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val category = TradeCategories.getByKey(craftsman.categoryKey)
@@ -98,6 +109,7 @@ fun CraftsmanDetailSheet(
 
     val wilayaName = AlgeriaWilayas.getNameForLanguage(wilaya, language)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var showTierDialog by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -346,6 +358,60 @@ fun CraftsmanDetailSheet(
                                 AppLanguage.EN -> "Request a service"
                             },
                             fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    if (isOwnProfile && onRequestAdvertise != null) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        OutlinedButton(
+                            onClick = { showTierDialog = true },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("detail_request_ad_button")
+                        ) {
+                            Icon(imageVector = Icons.Default.Campaign, contentDescription = null)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = Localization.Ui.text("ad_request_button", language),
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    if (showTierDialog && onRequestAdvertise != null) {
+                        AlertDialog(
+                            onDismissRequest = { showTierDialog = false },
+                            title = { Text(Localization.Ui.text("ad_request_tier_title", language)) },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        onClick = {
+                                            onRequestAdvertise("national")
+                                            showTierDialog = false
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(Localization.Ui.text("boost_national_button", language))
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            onRequestAdvertise("wilaya")
+                                            showTierDialog = false
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(Localization.Ui.text("boost_wilaya_button", language))
+                                    }
+                                }
+                            },
+                            confirmButton = {},
+                            dismissButton = {
+                                TextButton(onClick = { showTierDialog = false }) {
+                                    Text(Localization.cancel(language))
+                                }
+                            }
                         )
                     }
 

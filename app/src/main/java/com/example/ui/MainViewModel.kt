@@ -199,6 +199,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 initialValue = emptyList()
             )
 
+    /** Whether the signed-in user is the operator (030). Client-side gate
+     *  only — the server re-checks the email inside the approval RPCs. */
+    val isOperator: StateFlow<Boolean> = currentUser
+        .map { com.example.data.remote.isOperatorEmail(it?.email) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = false
+        )
+
+    /** Pending ad requests for the operator queue (030); empty for everyone else. */
+    private val _pendingAdRequests =
+        MutableStateFlow<List<com.example.data.remote.RemoteAdRequest>>(emptyList())
+    val pendingAdRequests: StateFlow<List<com.example.data.remote.RemoteAdRequest>> =
+        _pendingAdRequests
+
     // Pagination is intentionally kept in the ViewModel so Room remains the offline source.
     private val craftsmenPageSize = 20
     private val loadedCraftsmenCount = MutableStateFlow(craftsmenPageSize)
@@ -657,6 +673,72 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     api = SupabaseApiProvider.create()
                 ).refresh()
             }
+            refreshPendingAdRequests()
+        }
+    }
+
+    /** Operator queue (030). No-op for everyone else; RLS would return only
+     *  own rows anyway, but the tab should not even ask. */
+    private suspend fun refreshPendingAdRequests() {
+        if (!com.example.data.remote.isOperatorEmail(currentUser.value?.email)) return
+        val api = SupabaseApiProvider.create(userRepository.getSupabaseAccessToken()) ?: return
+        runCatching { api.getPendingAdRequests() }
+            .onSuccess { _pendingAdRequests.value = it }
+            // Swallow: the queue re-reads on the next tab open.
+    }
+
+    /** One-tap ad request from the craftsman's own profile (030). */
+    fun submitAdRequest(tier: String) {
+        val craftsmanId = ownedCraftsman.value?.id ?: return
+        viewModelScope.launch {
+            val api = SupabaseApiProvider.create(userRepository.getSupabaseAccessToken())
+            val result = runCatching {
+                api?.createAdRequest(
+                    com.example.data.remote.AdRequestInsertBody(
+                        craftsman_id = craftsmanId,
+                        tier = tier
+                    )
+                )
+            }
+            val error = result.exceptionOrNull()
+            val key = when {
+                result.isSuccess -> "ad_request_sent_ok"
+                (error as? retrofit2.HttpException)?.code() == 409 -> "ad_request_duplicate"
+                else -> "ad_request_failed"
+            }
+            userNotification.value = Localization.Ui.text(key, language)
+        }
+    }
+
+    /** Operator approval (030): the RPC creates the live placement server-side. */
+    fun approveAdRequest(requestId: String) {
+        viewModelScope.launch {
+            val api = SupabaseApiProvider.create(userRepository.getSupabaseAccessToken())
+            val result = runCatching {
+                api?.approveAdRequest(mapOf("p_request_id" to requestId))
+            }
+            userNotification.value = Localization.Ui.text(
+                if (result.isSuccess) "ad_approve_ok" else "ad_request_failed",
+                language
+            )
+            if (result.isSuccess) {
+                refreshPendingAdRequests()
+                refreshSponsoredListings()
+            }
+        }
+    }
+
+    fun rejectAdRequest(requestId: String) {
+        viewModelScope.launch {
+            val api = SupabaseApiProvider.create(userRepository.getSupabaseAccessToken())
+            val result = runCatching {
+                api?.rejectAdRequest(mapOf("p_request_id" to requestId))
+            }
+            userNotification.value = Localization.Ui.text(
+                if (result.isSuccess) "ad_reject_ok" else "ad_request_failed",
+                language
+            )
+            if (result.isSuccess) refreshPendingAdRequests()
         }
     }
 

@@ -130,6 +130,8 @@ fun HomeScreen(
     val serviceRequests by viewModel.serviceRequests.collectAsStateWithLifecycle()
     val reviewedRequestIds by viewModel.reviewedRequestIds.collectAsStateWithLifecycle()
     val sponsoredListings by viewModel.sponsoredListings.collectAsStateWithLifecycle()
+    val pendingAdRequests by viewModel.pendingAdRequests.collectAsStateWithLifecycle()
+    val isOperator by viewModel.isOperator.collectAsStateWithLifecycle()
     val notificationMessage by viewModel.userNotification.collectAsStateWithLifecycle()
     val requestNotificationsEnabled by viewModel.requestNotificationsEnabled.collectAsStateWithLifecycle()
     val notificationIntervalSeconds by viewModel.notificationIntervalSeconds.collectAsStateWithLifecycle()
@@ -583,7 +585,11 @@ fun HomeScreen(
                             language = language,
                             onOpenCraftsman = { id -> viewModel.openCraftsmanDetails(id) },
                             onAdvertise = { viewModel.openAdvertisePage() },
-                            onRefresh = { viewModel.refreshSponsoredListings() }
+                            onRefresh = { viewModel.refreshSponsoredListings() },
+                            pendingRequests = pendingAdRequests,
+                            isOperator = isOperator,
+                            onApproveRequest = { viewModel.approveAdRequest(it) },
+                            onRejectRequest = { viewModel.rejectAdRequest(it) }
                         )
                     }
 
@@ -607,7 +613,19 @@ fun HomeScreen(
                         onDismiss = { viewModel.closeCraftsmanDetails() },
                         onToggleBookmark = { viewModel.toggleBookmark(craftsman.id) },
                         onShareProfile = { shareCraftsmanProfile(context, craftsman, language) },
-                        onRequestService = { viewModel.openServiceRequestDialog() }
+                        onRequestService = { viewModel.openServiceRequestDialog() },
+                        isOwnProfile = currentUser?.let { u ->
+                            craftsman.ownerId != null && craftsman.ownerId == u.id
+                        } == true,
+                        onRequestAdvertise = if (
+                            currentUser?.let { u ->
+                                craftsman.ownerId != null && craftsman.ownerId == u.id
+                            } == true
+                        ) {
+                            { tier -> viewModel.submitAdRequest(tier) }
+                        } else {
+                            null
+                        }
                     )
                 }
 
