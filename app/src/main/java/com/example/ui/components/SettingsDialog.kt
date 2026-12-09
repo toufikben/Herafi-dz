@@ -733,7 +733,7 @@ private fun ProSection(
     onBuyMonthly: () -> Unit,
     onBuyAnnual: () -> Unit
 ) {
-    SectionHeader(icon = Icons.Default.Star, title = Localization.Ui.text("pro_section_title", language))
+    SectionHeader(icon = Icons.Default.CheckCircle, title = Localization.Ui.text("pro_section_title", language))
 
     if (proState.loading) {
         Text(

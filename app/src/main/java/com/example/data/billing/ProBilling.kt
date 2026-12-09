@@ -24,7 +24,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.toRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 
 /** What the Settings screen needs to render the Pro section. */
@@ -121,9 +121,9 @@ class ProBilling(
                 }
             )
             .build()
-        billing.queryProductDetailsAsync(params) { result, detailsList ->
+        billing.queryProductDetailsAsync(params) { result, detailsResult ->
             products = if (result.responseCode == BillingClient.BillingResponseCode.OK) {
-                detailsList.associateBy { it.productId }
+                detailsResult.productDetailsList.associateBy { it.productId }
             } else {
                 emptyMap()
             }
