@@ -22,21 +22,31 @@
 
 ## ما يبقى على المستخدم (بالترتيب)
 
-1. **تطبيق الترحيل على الإنتاج** (يدويًا، SQL Editor في مشروع herafi-dz فقط):
-   الصق محتوى `supabase/migrations/029_purchases.sql` ثم نفّذه، ثم شغل
-   `029_purchases_test.sql` للتحقق. لا تشغّله على أي مشروع آخر.
-2. **نشر الدالة**: `supabase functions deploy verify-play-purchase --project-ref <herafi-dz-ref>`
-3. **أسرار الدالة** (`supabase secrets set`):
-   - `GOOGLE_SERVICE_ACCOUNT_JSON` — مفتاح حساب خدمة من Google Cloud مُخوَّل
-     لـ Google Play Android Developer API (صلاحية «View financial data» /
-     «Manage orders and subscriptions»).
-   - `RTDN_SECRET` — سر مشترك للتحقق من إشعارات Pub/Sub (اختياري لكن مُوصى به).
-   - `PLAY_PACKAGE_NAME=com.aistudio.algeriacraftsmen.dzmprq`
-4. **إعداد Google Play Console**:
-   - تفعيل Play Billing (حساب التاجر/merchant account) إن لم يكن مفعّلًا.
-   - إنشاء منتجَي اشتراك: `pro_monthly` (900 دج/شهر) و`pro_annual` (9 000 دج/سنة) — السعر النهائي والعروض تُدار من Play Console ولا يمكن تغييرها من داخل التطبيق.
-   - ربط RTDN (Pub/Sub topic) بقناة الإشعارات وتمرير الـ secret للدالة.
-   - إضافة حسابات اختبار ترخيص (License testing) لاختبار الشراء دون دفع حقيقي.
+1. **تطبيق الترحيل على الإنتاج** ✅ تم (2026-12-09): طُبّق `029_purchases.sql` على
+   herafi-dz عبر SQL Editor، ونجح `029_purchases_test.sql` (16 تأكيدًا بنيويًا:
+   RLS، غياب سياسات كتابة، صلاحيات الدوال، cron، قيود الحالة).
+2. **نشر الدالة** ✅ تم: `supabase functions deploy verify-play-purchase
+   --project-ref jyrastccksxfqclxrukp --no-verify-jwt --yes` (التحقق من JWT يتم
+   داخل الدالة نفسها؛ مسار RTDN لا يحمل JWT مستخدم عمدًا).
+3. **أسرار الدالة** ✅ تم ضبطها: `GOOGLE_SERVICE_ACCOUNT_JSON` (مفتاح حساب خدمة
+   Google Cloud أدناه) و`RTDN_SECRET` و
+   `PLAY_PACKAGE_NAME=com.aistudio.algeriacraftsmen.dzmprq`.
+4. **إعداد Google Cloud / Play Console** — جزئي:
+   - ✅ حساب خدمة `herafi-play-billing@github-actions-503320.iam.gserviceaccount.com`
+     في مشروع GCP ‏`github-actions-503320`، دُعي كمستخدم Play بصلاحيات تطبيق حرفي:
+     View app information + View app quality + **View financial data** (يمنح
+     Purchases API). توكن OAuth يعمل؛ استعلام شراء تجريبي أعاد
+     `applicationNotFound` ‏(404) — متوقع ما دام 1.8.0 غير منشور بعد، يُعاد فحصه
+     بعد النشر.
+   - ✅ RTDN كامل المسار: موضوع Pub/Sub ‏`herafi-rtdn` + دور Publisher للحساب
+     النظامي `google-play-developer-notifications@system.gserviceaccount.com`
+     + اشتراك Push ‏`herafi-rtdn-push` نحو الدالة (`?token=RTDN_SECRET`)،
+     ومفعّل في Play Console لكل المنتجات. إشعار الاختبار من Play وصل الدالة بـ200.
+   - ⏳ **المنتجات الأربعة وحسابات License testing**: صفحة Subscriptions بلا زر
+     إنشاء ما دام 1.8.0 قيد المراجعة وغير منشور. بعد النشر يلزم Payments profile
+     ببيانات بنكية/ضريبية جزائرية (يدوي من المستخدم حصرًا — لا يمكن للوكيل
+     اختلاقها)، ثم تُنشأ: `pro_monthly` (900 دج/شهر)، `pro_annual` (9 000 دج/سنة)،
+     `boost_wilaya` (1 200 دج/7 أيام)، `boost_national` (2 500 دج/7 أيام).
 5. **ترقية الإصدار**: تم رفع الكود إلى 1.9.0 / vc 18 على هذا الفرع. يبقى دمج
    الفرع في `main` ورفع الـAAB وإرساله للمراجعة بعد انتهاء مراجعة 1.8.0 الحالية
    (لا يحتوي الإصدار الحالي على كود الدفع).
@@ -65,22 +75,23 @@
 
 ## حالة التنفيذ على جهاز المطوّر (2026-12-09)
 
-- Supabase CLI ثُبّت (`3.5.0`). الترحيل والنشر والأسرار لم تُنفَّذ لعدم توفر
-  `SUPABASE_ACCESS_TOKEN` محليًا — يحتاجها المستخدم من لوحة Supabase
-  (Account → Access Tokens) ثم: `supabase link --project-ref unjufkuadbhfdhaepfdl`،
-  `supabase db push`، `supabase functions deploy verify-play-purchase`،
-  `supabase secrets set --env-file <ملف الأسرار>`.
-- `RTDN_SECRET` وُلّد محليًا وحُفظ خارج المستودع في
+نُفّذ عبر متصفح Chrome المسجّل بحسابات المستخدم (Supabase + Google Cloud + Play):
+
+- **Supabase** (مشروع herafi-dz، مرجع `jyrastccksxfqclxrukp` — لا غيره): طُبّق ترحيل
+  029 + فحصه، نُشرت `verify-play-purchase` بـ`--no-verify-jwt`، وضُبطت الأسرار
+  الثلاثة. توكن CLI ‏(`herafi-billing-deploy`، محدود بمشروع herafi-dz وصلاحية كاملة
+  له فقط) أُنشئ من لوحة Supabase للنشر ثم **حُذف** وأُبطلت نسخته المحلية.
+- **Google Cloud** (مشروع `github-actions-503320`): أُنشئ حساب خدمة
+  `herafi-play-billing` بمفتاح JSON (الأصل في
+  `Downloads\github-actions-503320-e779c7581b11.json` على جهاز المستخدم؛ نفس
+  المفتاح مضبوط سرًا في Supabase). موضوع Pub/Sub ‏`herafi-rtdn` واشتراك Push
+  ‏`herafi-rtdn-push` جاهزان.
+- **Play Console**: دُعي حساب الخدمة كمستخدم (Active) بصلاحيات تطبيق حرفي أعلاه؛
+  فُعّل RTDN ورُبط بالموضوع وحُفظ؛ «Send test notification» وصل الدالة بـ200
+  (سجلات Supabase 13:04). إصدار 1.8.0 قيد المراجعة **لم يُلمس** بأي شكل.
+- `RTDN_SECRET` محفوظ أيضًا خارج المستودع في
   `C:\Users\Administrator\AppData\Local\Temp\opencode\herafi-rtdn-secret.txt`
-  (قيمته ليست في git). يُضبط كسرّ للدالة ويُمرَّر في رابط RTDN.
-- `GOOGLE_SERVICE_ACCOUNT_JSON` لا يستطيع الوكيل إنشاءه: يحتاج حساب خدمة من
-  Google Cloud للمستخدم (خطوة بشرية في Cloud Console + منح الصلاحية من Play Console).
-- **Play Console فُحص عبر متصفح المستخدم (2026-12-09)**: الحساب شخصي
-  (Trader) ولا يوجد Payments profile بعد: صفحة Subscriptions بلا زر إنشاء
-  (تعرض «Upload a new APK» فقط) وحقول RTDN معطّلة. ترتيب الفكّ: (1) نشر 1.8.0
-  بعد اكتمال المراجعة الحالية، (2) إنشاء Payments profile ببيانات بنكية/ضريبية
-  جزائرية (يدوي من المستخدم حصرًا)، (3) حينها تُنشأ المنتجات الأربعة وتُضبط
-  RTDN وحسابات License testers. لم يُلمس إصدار المراجعة الحالي بأي شكل.
+  (قيمته ليست في git).
 - اختبارات Robolectric قد تفشل عابرًا عند تنزيل تبعية Maven وقت التشغيل
   (`MavenArtifactFetcher` IOException)؛ إعادة تشغيل الوظيفة تكفي (حدثت 2026-12-09).
 
