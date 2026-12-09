@@ -42,11 +42,14 @@
      النظامي `google-play-developer-notifications@system.gserviceaccount.com`
      + اشتراك Push ‏`herafi-rtdn-push` نحو الدالة (`?token=RTDN_SECRET`)،
      ومفعّل في Play Console لكل المنتجات. إشعار الاختبار من Play وصل الدالة بـ200.
-   - ⏳ **المنتجات الأربعة وحسابات License testing**: صفحة Subscriptions بلا زر
-     إنشاء ما دام 1.8.0 قيد المراجعة وغير منشور. بعد النشر يلزم Payments profile
-     ببيانات بنكية/ضريبية جزائرية (يدوي من المستخدم حصرًا — لا يمكن للوكيل
-     اختلاقها)، ثم تُنشأ: `pro_monthly` (900 دج/شهر)، `pro_annual` (9 000 دج/سنة)،
-     `boost_wilaya` (1 200 دج/7 أيام)، `boost_national` (2 500 دج/7 أيام).
+   - ✅ **المنتجات الأربعة أُنشئت ومفعّلة** (2026-12-09): `pro_monthly` (900 دج/شهر،
+     خطة monthly مفعّلة)، `pro_annual` (9 000 دج/سنة، خطة yearly مفعّلة)،
+     `boost_wilaya` (1 200 دج، Active)، `boost_national` (2 500 دج، Active) — كلها
+     بأسعار DZD لبقية الدول بالتحويل التلقائي. اكتُشف أن Payments profile موجود
+     أصلًا بعملة DZD (لا حاجة لإنشائه). فُتح الإنشاء برفع بناء 1.9.0 من زر
+     «Upload a new APK» بصفحة Subscriptions (مسودة Closed testing ‏Alpha محفوظة،
+     **لم تُرسَل للمراجعة** لأن ذلك كان سيعيد تشغيل مراجعة إنتاج 1.8.0 — القرار
+     بيد المستخدم). مختبرو الترخيص مضبوطون عبر قائمة «Herafi testers».
 5. **ترقية الإصدار**: تم رفع الكود إلى 1.9.0 / vc 18 على هذا الفرع. يبقى دمج
    الفرع في `main` ورفع الـAAB وإرساله للمراجعة بعد انتهاء مراجعة 1.8.0 الحالية
    (لا يحتوي الإصدار الحالي على كود الدفع).
@@ -92,6 +95,10 @@
 - `RTDN_SECRET` محفوظ أيضًا خارج المستودع في
   `C:\Users\Administrator\AppData\Local\Temp\opencode\herafi-rtdn-secret.txt`
   (قيمته ليست في git).
+- **منتجات Play** ✅ أُنشئت ومفعّلة اليوم (انظر الخطوة 4)؛ وصول SA للـAPI كان
+  `applicationNotFound` قبل النشر — يُعاد فحصه بعد نشر 1.8.0.
+- **Closed testing**: رُفع بناء 1.9.0 (AAB) على مسار Alpha كمسودة محفوظة مع
+  مختبِرين؛ **لم يُرسَل للمراجعة** (كان سيُعيد تشغيل مراجعة Production منذ 9 ديسمبر).
 - اختبارات Robolectric قد تفشل عابرًا عند تنزيل تبعية Maven وقت التشغيل
   (`MavenArtifactFetcher` IOException)؛ إعادة تشغيل الوظيفة تكفي (حدثت 2026-12-09).
 
