@@ -17,7 +17,7 @@ class OperatorGateTest {
     }
 
     @Test
-    fun operatorEmailMatchIgnoresCaseAnd surroundingSpace() {
+    fun operatorEmailMatchIgnoresCaseAndWhitespace() {
         assertTrue(isOperatorEmail(" WWW.TOUFIK.BENDJEDDAH@GMAIL.COM "))
     }
 
