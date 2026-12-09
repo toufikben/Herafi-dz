@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.billing.ProUiState
 import com.example.data.model.AppLanguage
 import com.example.ui.Localization
 import com.example.ui.theme.GoldAccent
@@ -43,16 +44,11 @@ import com.example.ui.theme.WhatsAppGreen
 /**
  * "Advertise here": the page a craftsman reaches from the sponsored tab.
  *
- * The app is a broker, so this page explains the placement and then hands the
- * buyer a conversation — it never collects a card number and never takes a
- * payment (see `docs/monetization-plan.md`). That keeps the store rules simple:
- * a paid placement sold outside the app is not a digital purchase the billing
- * policy covers, and the customer is not buying anything from the platform.
- *
- * What it does collect is the information an operator needs to price and place
- * the slot: name, phone, wilaya, trade, tier and duration. Those are assembled
- * into one message the buyer sends himself, so nothing leaves the device until
- * he presses send in WhatsApp or Telegram.
+ * Two ways to buy the same 7-day placement: instantly with Play Billing
+ * (verified server-side by the verify-play-purchase Edge Function, which
+ * grants the sponsored listing), or manually through a WhatsApp/Telegram
+ * conversation with the operator. Nothing leaves the device until the buyer
+ * presses either.
  */
 @Composable
 fun AdvertiseDialog(
@@ -61,6 +57,10 @@ fun AdvertiseDialog(
     /** Digits only, with country code, e.g. 213555123456. */
     whatsappNumber: String = "",
     telegramUser: String = "",
+    /** Live billing state when the in-app boost purchase is wired; null hides the section. */
+    boostState: ProUiState? = null,
+    onBuyBoostNational: () -> Unit = {},
+    onBuyBoostWilaya: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -96,6 +96,41 @@ fun AdvertiseDialog(
                     lineHeight = 19.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+
+                if (boostState != null) {
+                    Text(
+                        text = Localization.Ui.text("boost_section_title", language),
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp
+                    )
+                    Button(
+                        onClick = onBuyBoostNational,
+                        enabled = boostState.boostsAvailable && !boostState.purchasing,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(Localization.Ui.text("boost_national_button", language))
+                    }
+                    OutlinedButton(
+                        onClick = onBuyBoostWilaya,
+                        enabled = boostState.boostsAvailable && !boostState.purchasing,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(Localization.Ui.text("boost_wilaya_button", language))
+                    }
+                    Text(
+                        text = Localization.Ui.text("boost_note_play", language),
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    boostState.error?.let { error ->
+                        Text(
+                            text = proErrorText(error, language),
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
 
                 Surface(
                     shape = RoundedCornerShape(10.dp),

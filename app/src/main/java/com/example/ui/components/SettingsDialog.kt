@@ -717,6 +717,17 @@ private fun ToggleRow(
     }
 }
 
+/** Localized billing error line, shared by the Pro section and the advertise dialog. */
+internal fun proErrorText(error: ProError, language: AppLanguage): String {
+    val key = when (error) {
+        ProError.BILLING_UNAVAILABLE -> "pro_error_billing"
+        ProError.PURCHASE_FAILED -> "pro_error_purchase"
+        ProError.VERIFY_FAILED -> "pro_error_verify"
+        ProError.PRODUCTS_UNAVAILABLE -> "pro_error_products"
+    }
+    return Localization.Ui.text(key, language)
+}
+
 /** Formats an ISO-8601 timestamp from the subscriptions table as a short date (yyyy-MM-dd). */
 private fun proExpiryDate(expiresAt: String?): String? =
     expiresAt?.takeIf { it.length >= 10 }?.take(10)
@@ -794,14 +805,8 @@ private fun ProSection(
 
     proState.error?.let { error ->
         Spacer(modifier = Modifier.height(8.dp))
-        val key = when (error) {
-            ProError.BILLING_UNAVAILABLE -> "pro_error_billing"
-            ProError.PURCHASE_FAILED -> "pro_error_purchase"
-            ProError.VERIFY_FAILED -> "pro_error_verify"
-            ProError.PRODUCTS_UNAVAILABLE -> "pro_error_products"
-        }
         Text(
-            text = Localization.Ui.text(key, language),
+            text = proErrorText(error, language),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error
         )

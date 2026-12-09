@@ -1075,6 +1075,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         proBilling.launchPurchase(activity, productId)
     }
 
+    /** Launch the Play Billing flow for a one-time sponsored boost (wilaya or national). */
+    fun buyBoost(activity: android.app.Activity, productId: String) {
+        proBilling.launchPurchase(activity, productId)
+    }
+
     fun refreshProEntitlement() = proBilling.refreshEntitlement()
 
     /**

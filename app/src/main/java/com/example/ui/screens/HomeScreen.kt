@@ -726,14 +726,17 @@ fun HomeScreen(
                     )
                 }
 
-                // Advertise page: explains the paid placement and hands the buyer
-                // a WhatsApp/Telegram conversation. No payment is taken here.
+                // Advertise page: paid placement via instant Play Billing
+                // purchase, or the manual WhatsApp/Telegram conversation.
                 if (showAdvertisePage) {
                     AdvertiseDialog(
                         language = language,
                         onDismiss = { viewModel.closeAdvertisePage() },
                         whatsappNumber = com.example.data.remote.AdvertiseContacts.WHATSAPP_NUMBER,
-                        telegramUser = com.example.data.remote.AdvertiseContacts.TELEGRAM_USER
+                        telegramUser = com.example.data.remote.AdvertiseContacts.TELEGRAM_USER,
+                        boostState = proUiState,
+                        onBuyBoostNational = { (context as? Activity)?.let { viewModel.buyBoost(it, "boost_national") } },
+                        onBuyBoostWilaya = { (context as? Activity)?.let { viewModel.buyBoost(it, "boost_wilaya") } }
                     )
                 }
 

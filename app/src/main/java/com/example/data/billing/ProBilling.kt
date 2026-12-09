@@ -36,6 +36,8 @@ data class ProUiState(
     val productId: String? = null,
     val purchasing: Boolean = false,
     val productsAvailable: Boolean = false,
+    /** True when boost_wilaya / boost_national exist in Play Console. */
+    val boostsAvailable: Boolean = false,
     /** Set when a purchase/verify failed; cleared on the next attempt. */
     val error: ProError? = null
 )
@@ -44,6 +46,8 @@ enum class ProError { BILLING_UNAVAILABLE, PURCHASE_FAILED, VERIFY_FAILED, PRODU
 
 private const val PRODUCT_MONTHLY = "pro_monthly"
 private const val PRODUCT_ANNUAL = "pro_annual"
+private const val PRODUCT_BOOST_WILAYA = "boost_wilaya"
+private const val PRODUCT_BOOST_NATIONAL = "boost_national"
 
 /**
  * Play Billing glue + entitlement refresh for the Pro subscription.
@@ -111,38 +115,46 @@ class ProBilling(
 
     private fun queryProducts() {
         val billing = client ?: return
-        val params = QueryProductDetailsParams.newBuilder()
-            .setProductList(
-                listOf(PRODUCT_MONTHLY, PRODUCT_ANNUAL).map {
-                    QueryProductDetailsParams.Product.newBuilder()
-                        .setProductId(it)
-                        .setProductType(BillingClient.ProductType.SUBS)
-                        .build()
+        fun query(ids: List<String>, type: String) {
+            val params = QueryProductDetailsParams.newBuilder()
+                .setProductList(
+                    ids.map {
+                        QueryProductDetailsParams.Product.newBuilder()
+                            .setProductId(it)
+                            .setProductType(type)
+                            .build()
+                    }
+                )
+                .build()
+            billing.queryProductDetailsAsync(params) { result, detailsResult ->
+                if (result.responseCode == BillingClient.BillingResponseCode.OK) {
+                    products = products + detailsResult.productDetailsList.associateBy { it.productId }
                 }
-            )
-            .build()
-        billing.queryProductDetailsAsync(params) { result, detailsResult ->
-            products = if (result.responseCode == BillingClient.BillingResponseCode.OK) {
-                detailsResult.productDetailsList.associateBy { it.productId }
-            } else {
-                emptyMap()
-            }
-            _state.update {
-                it.copy(loading = false, productsAvailable = products.isNotEmpty())
+                _state.update {
+                    it.copy(
+                        loading = false,
+                        productsAvailable = products.keys.any { id -> id == PRODUCT_MONTHLY || id == PRODUCT_ANNUAL },
+                        boostsAvailable = products.keys.any { id -> id == PRODUCT_BOOST_WILAYA || id == PRODUCT_BOOST_NATIONAL }
+                    )
+                }
             }
         }
+        query(listOf(PRODUCT_MONTHLY, PRODUCT_ANNUAL), BillingClient.ProductType.SUBS)
+        query(listOf(PRODUCT_BOOST_WILAYA, PRODUCT_BOOST_NATIONAL), BillingClient.ProductType.INAPP)
     }
 
     /** Purchases started and killed before verification landed get retried here. */
     private fun ackUnfinishedPurchases() {
         val billing = client ?: return
-        billing.queryPurchasesAsync(
-            com.android.billingclient.api.QueryPurchasesParams.newBuilder()
-                .setProductType(BillingClient.ProductType.SUBS)
-                .build()
-        ) { result, purchases ->
-            if (result.responseCode == BillingClient.BillingResponseCode.OK) {
-                purchases.filter { !it.isAcknowledged }.forEach(::handlePurchase)
+        listOf(BillingClient.ProductType.SUBS, BillingClient.ProductType.INAPP).forEach { type ->
+            billing.queryPurchasesAsync(
+                com.android.billingclient.api.QueryPurchasesParams.newBuilder()
+                    .setProductType(type)
+                    .build()
+            ) { result, purchases ->
+                if (result.responseCode == BillingClient.BillingResponseCode.OK) {
+                    purchases.filter { !it.isAcknowledged }.forEach(::handlePurchase)
+                }
             }
         }
     }
@@ -183,20 +195,12 @@ class ProBilling(
             _state.update { it.copy(error = ProError.PRODUCTS_UNAVAILABLE) }
             return
         }
-        val offerToken = details.subscriptionOfferDetails?.firstOrNull()?.offerToken
-        if (offerToken == null) {
-            _state.update { it.copy(error = ProError.PRODUCTS_UNAVAILABLE) }
-            return
-        }
+        // Subscriptions carry an offer token; one-time products have none.
+        val detailsParams = BillingFlowParams.ProductDetailsParams.newBuilder()
+            .setProductDetails(details)
+        details.subscriptionOfferDetails?.firstOrNull()?.offerToken?.let { detailsParams.setOfferToken(it) }
         val params = BillingFlowParams.newBuilder()
-            .setProductDetailsParamsList(
-                listOf(
-                    BillingFlowParams.ProductDetailsParams.newBuilder()
-                        .setProductDetails(details)
-                        .setOfferToken(offerToken)
-                        .build()
-                )
-            )
+            .setProductDetailsParamsList(listOf(detailsParams.build()))
             .build()
         _state.update { it.copy(purchasing = true, error = null) }
         billing.launchBillingFlow(activity, params)

@@ -229,13 +229,11 @@ object Localization {
 
     fun advertiseNoPaymentNote(lang: AppLanguage): String = when (lang) {
         AppLanguage.AR ->
-            "لا يُطلب أي دفع داخل التطبيق. نتحدث معك، نتفق على المدة، ثم يُنشر الإعلان."
+            "يمكنك الدفع فورًا عبر Google Play أعلاه، أو مراسلتنا عبر واتساب/تلغرام للاتفاق يدويًا — ثم يظهر إعلانك."
         AppLanguage.FR ->
-            "Aucun paiement dans l'application. Nous discutons, nous convenons de la durée, " +
-                "puis l'annonce est publiée."
+            "Vous pouvez payer instantanément via Google Play ci-dessus, ou nous écrire sur WhatsApp/Telegram pour un accord manuel — puis votre annonce paraît."
         AppLanguage.EN ->
-            "No payment is taken in the app. We talk, agree on the duration, and then the " +
-                "listing goes live."
+            "You can pay instantly via Google Play above, or message us on WhatsApp/Telegram to agree manually — then your listing goes live."
     }
 
     fun yearsExpFormat(lang: AppLanguage, years: Int): String = when (lang) {
@@ -809,6 +807,10 @@ object Localization {
                 "pro_error_verify" -> when (lang) { AppLanguage.AR -> "تم الدفع لكن تعذر التحقق من الاشتراك. تواصل معنا."; AppLanguage.FR -> "Paiement effectué mais vérification impossible. Contactez-nous."; AppLanguage.EN -> "Payment went through but verification failed. Contact us." }
                 "pro_error_products" -> when (lang) { AppLanguage.AR -> "المنتجات غير متاحة حالياً. حاول لاحقاً."; AppLanguage.FR -> "Produits indisponibles pour le moment. Réessayez plus tard."; AppLanguage.EN -> "Products are unavailable right now. Try again later." }
                 "pro_loading" -> when (lang) { AppLanguage.AR -> "جارٍ التحقق من الاشتراك…"; AppLanguage.FR -> "Vérification de l'abonnement…"; AppLanguage.EN -> "Checking your subscription…" }
+                "boost_section_title" -> when (lang) { AppLanguage.AR -> "إعلان مميّز — 7 أيام"; AppLanguage.FR -> "Annonce en vedette — 7 jours"; AppLanguage.EN -> "Featured listing — 7 days" }
+                "boost_national_button" -> when (lang) { AppLanguage.AR -> "إعلان وطني — 2 500 دج"; AppLanguage.FR -> "National — 2 500 DA"; AppLanguage.EN -> "National — 2,500 DZD" }
+                "boost_wilaya_button" -> when (lang) { AppLanguage.AR -> "إعلان ولائي — 1 200 دج"; AppLanguage.FR -> "Wilaya — 1 200 DA"; AppLanguage.EN -> "Wilaya — 1,200 DZD" }
+                "boost_note_play" -> when (lang) { AppLanguage.AR -> "يتم الدفع عبر Google Play ويظهر إعلانك خلال ثوانٍ بعد التحقق."; AppLanguage.FR -> "Paiement via Google Play ; votre annonce paraît quelques secondes après vérification."; AppLanguage.EN -> "Payment via Google Play; your listing appears seconds after verification." }
                 else -> key
             }
             var result = raw
