@@ -254,7 +254,11 @@ class UserRepository(
          */
         serverProfileRole: String? = null
     ): UserEntity {
+        // Stringify once here: user_metadata can carry non-strings
+        // (email_verified boolean on dashboard-created users); every read
+        // below wants text.
         val metadata = remoteUser.userMetadata.orEmpty()
+            .mapValues { (_, value) -> value?.toString() }
         val existing = userDao.getUserById(remoteUser.id)
         val resolvedType = UserTypeResolution.resolve(
             serverProfileRole = serverProfileRole,

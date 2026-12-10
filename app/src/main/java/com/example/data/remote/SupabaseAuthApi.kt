@@ -48,7 +48,11 @@ data class SupabaseAuthIdentity(
 data class SupabaseAuthUser(
     val id: String,
     val email: String? = null,
-    @Json(name = "user_metadata") val userMetadata: Map<String, String>? = null,
+    // GoTrue injects non-string values here for dashboard/admin-created
+    // users (email_verified is a JSON boolean). Map<String, String> made
+    // Moshi throw JsonDataException on sign-in for every such account, so
+    // values stay untyped and are stringified at the read site.
+    @Json(name = "user_metadata") val userMetadata: Map<String, Any?>? = null,
     val identities: List<SupabaseAuthIdentity>? = null
 )
 
