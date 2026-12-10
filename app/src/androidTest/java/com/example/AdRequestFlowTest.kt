@@ -124,7 +124,7 @@ class AdRequestFlowTest {
             val req = Request.Builder()
                 .url(apiUrl("/rest/v1/craftsmen?owner_id=eq.${account.userId}"))
                 .delete()
-                .header("apikey", account.accessToken)
+                .header("apikey", com.example.BuildConfig.SUPABASE_ANON_KEY)
                 .header("Authorization", "Bearer ${account.accessToken}")
                 .build()
             client.newCall(req).execute().close()
@@ -150,7 +150,7 @@ class AdRequestFlowTest {
                         .put("is_available", true)
                         .toString().toRequestBody(jsonType)
                 )
-                .header("apikey", account.accessToken)
+                .header("apikey", com.example.BuildConfig.SUPABASE_ANON_KEY)
                 .header("Authorization", "Bearer ${account.accessToken}")
                 .header("Prefer", "return=representation")
                 .build()
@@ -171,7 +171,7 @@ class AdRequestFlowTest {
                     "/rest/v1/ad_requests?craftsman_id=eq.${account.craftsmanId}&status=eq.pending&select=id,tier"
                 )
             )
-            .header("apikey", account.accessToken)
+            .header("apikey", com.example.BuildConfig.SUPABASE_ANON_KEY)
             .header("Authorization", "Bearer ${account.accessToken}")
             .build()
         return http().newCall(req).execute().use { resp ->
@@ -185,7 +185,7 @@ class AdRequestFlowTest {
             val req = Request.Builder()
                 .url(apiUrl("/rest/v1/craftsmen?id=eq.${account.craftsmanId}"))
                 .delete()
-                .header("apikey", account.accessToken)
+                .header("apikey", com.example.BuildConfig.SUPABASE_ANON_KEY)
                 .header("Authorization", "Bearer ${account.accessToken}")
                 .build()
             http().newCall(req).execute().close()
@@ -319,6 +319,7 @@ class AdRequestFlowTest {
 
     @Test
     fun ownerCanRequestAdAndStrangerCannot() {
+        outputDir.mkdirs() // ensure the evidence dir exists even on early failure
         val account = loginAndCraftsman()
         try {
             runBlocking {
