@@ -107,3 +107,41 @@
 حذف الفرع `feat/monetization-core` لا يؤثر في التطبيق الحالي (1.8.0 قيد
 المراجعة). التراجع عن الترحيل: إسقاط `subscriptions` و`purchases` وحذف cron
 `herafi-close-subscriptions` وإزالة عمود `sponsored_listings.purchase_id`.
+
+## تحقق المحاكي لميزة طلبات الإعلانات (2026-12-10)
+
+المحاكي المحلي مستحيل على هذا الجهاز (x86 بلا Hypervisor، ARM64 غير مدعوم
+على مضيف x86_64)، فالتحقق الكامل تم على محاكي GitHub Actions عبر
+`.github/workflows/ad-request-emulator-test.yml` واختبار
+`app/src/androidTest/java/com/example/AdRequestFlowTest.kt`:
+
+- التشغيل الأخضر: ‏run ‏48550997677 — ‏«OK (1 test)». التدفق: حساب اختبار
+  مؤكد مسبقًا (`EMU_TEST_EMAIL`/`EMU_TEST_PASSWORD` أسرار GitHub) ← تسجيل
+  دخول REST + إنشاء حرفي اختبار + زرع `profiles.role=craftsman` ← دخول من
+  الواجهة ← فتح البطاقة الخاصة يظهر زر «اطلب إعلاناً لهذا المحل» ← اختيار
+  «إعلان ولائي» ← Toast نجاح «تم إرسال طلب الإعلان» + صف pending على
+  الخادم ← بطاقة غريب بلا الزر. الأدلة (لقطات + شجرات) في artifact
+  `ad-request-evidence`.
+- الفحوص فشلت تباعًا على أخطاء حقيقية في الإنتاج، أُصلحت كلها:
+  1. **`031_craftsmen_owner_delete.sql`** (طُبّق على الإنتاج): لا توجد
+     سياسة DELETE على `craftsmen` أصلًا (سياسة المالك FOR UPDATE فقط)،
+     فكل حذف REST كان صامتًا بلا أثر — حذف الحرفي من التطبيق لم يكن
+     يُمحى من الخادم أبدًا ويظهر مجددًا بعد المزامنة.
+  2. **تسجيل الدخول يكسر مع `user_metadata` غير النصية**: GoTrue يضع
+     `email_verified` (boolean) لمستخدمي اللوحة/Admin، ونموذج
+     `SupabaseAuthUser` كان `Map<String,String>` فانهار Moshi
+     (`JsonDataException`) وتحوّل كل دخول من هذا النوع إلى
+     `error_auth_unknown`. أصبحت القيم `Any?` وتُحوَّل لنصوص عند القراءة.
+     (أُضيف أيضًا سجل `HerafiAuth` في تصنيف الأخطاء لهذا كُشف.)
+  3. **`submitAdRequest` كان يرسل معرّف Room كما هو**: الصفوف المزامَنة
+     تُخزَّن `remote_<uuid>`، والإرسال كما هو لعمود uuid يفشل دائمًا —
+     أي أن زر طلب الإعلان لم يكن يعمل لأي مستخدم. يُجرَّد البادئة الآن.
+  4. بوابة النوع: زر الملكية يظهر لأي مالك مسجّل، لكن `ownedCraftsman`
+     لا يتحلّل إلا لنوع CRAFTSMAN؛ أُضيف سقوط (fallback) للصف المملوك
+     مباشرة من `allCraftsmen` حتى لا تكون النقرة صامتة أبدًا.
+- بقايا اختبار في الإنتاج: مستخدما auth يتيمين غير مؤكدين من محاولتي
+  signup الأولى («emadtest…@gmail.com»)، وبروفايل/حساب اختبار المحاكي
+  المؤكد (`herafi.emu.test@gmail.com`, دور craftsman). حرفي الاختبار
+  يُحذف في نهاية كل تشغيل (يعمل الآن بفضل 031).
+- لم يُحاكَ موافقة المشغّل (`approve_ad_request`) في هذا التشغيل؛
+  رفض غير المشغّل مغطى بفحص `030_ad_requests_test.sql`.
