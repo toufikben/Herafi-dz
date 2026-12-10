@@ -1,6 +1,7 @@
 package com.example.data
 
 import android.content.Context
+import android.util.Log
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
@@ -325,6 +326,14 @@ class UserRepository(
         classifyAuthError(throwable, isSignIn = true)
 
     private fun classifyAuthError(throwable: Throwable, isSignIn: Boolean): String {
+        // Diagnostic only: class + HTTP status, never bodies or credentials.
+        // (The emulator flow surfaced error_auth_unknown for a sign-in that
+        // succeeds over raw REST with the same credentials.)
+        Log.w(
+            "HerafiAuth",
+            "classifyAuthError signIn=$isSignIn type=${throwable.javaClass.name} " +
+                "httpCode=${(throwable as? HttpException)?.code()} msg=${throwable.message}"
+        )
         if (throwable is IOException) return "error_auth_network"
 
         if (throwable is HttpException) {
