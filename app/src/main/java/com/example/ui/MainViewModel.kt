@@ -689,7 +689,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** One-tap ad request from the craftsman's own profile (030). */
     fun submitAdRequest(tier: String) {
-        val craftsmanId = ownedCraftsman.value?.id ?: return
+        // The button shows for any signed-in owner of the tapped profile,
+        // but ownedCraftsman only resolves for CRAFTSMAN-typed users; fall
+        // back to the owned row directly so the tap never silently no-ops.
+        val craftsmanId = ownedCraftsman.value?.id
+            ?: allCraftsmen.value.firstOrNull { it.ownerId == currentUser.value?.id }?.id
+            ?: return
         viewModelScope.launch {
             val api = SupabaseApiProvider.create(userRepository.getSupabaseAccessToken())
             val result = runCatching {

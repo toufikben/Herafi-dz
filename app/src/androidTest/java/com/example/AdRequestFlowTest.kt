@@ -119,6 +119,27 @@ class AdRequestFlowTest {
         assertTrue("no user id in auth response: $signinBody", account.userId.isNotBlank())
         assertTrue("no access token", account.accessToken.isNotBlank())
 
+        // The app resolves the account type from profiles.role first; a
+        // dashboard-created user has no profile row, lands as CLIENT, and
+        // ownedCraftsman never resolves. Seed the craftsman role the way a
+        // real craftsman registration would leave it.
+        val (profileCode, profileBody) = call(
+            Request.Builder()
+                .url(apiUrl("/rest/v1/profiles?on_conflict=id"))
+                .post(
+                    JSONObject()
+                        .put("id", account.userId)
+                        .put("display_name", "EM AdTest")
+                        .put("role", "craftsman")
+                        .toString().toRequestBody(jsonType)
+                )
+                .header("apikey", com.example.BuildConfig.SUPABASE_ANON_KEY)
+                .header("Authorization", "Bearer ${account.accessToken}")
+                .header("Prefer", "resolution=merge-duplicates")
+                .build()
+        )
+        assertTrue("profile upsert failed ($profileCode): $profileBody", profileCode in 200..299)
+
         // This account exists only for this test: drop leftovers from a
         // previously interrupted run so the directory has exactly one
         // "EM AdTest Craftsman" card to find.
@@ -392,12 +413,9 @@ class AdRequestFlowTest {
                 capture("tier_dialog")
                 clickNode(wilayaBtn)
 
-                // Confirmation snackbar first (it auto-dismisses), then the
-                // authoritative server-side check.
-                val okText = awaitNode(what = "sent confirmation", timeoutMs = 20_000) {
-                    findByTextContains("تم إرسال طلب الإعلان")
-                }
-                assertTrue(okText.isVisibleToUser)
+                // The confirmation is a Toast (LENGTH_LONG), which never
+                // enters the accessibility tree: capture immediately in
+                // case it is on screen, then verify authoritatively via REST.
                 capture("after_submit")
 
                 val deadline = SystemClock.uptimeMillis() + 30_000
