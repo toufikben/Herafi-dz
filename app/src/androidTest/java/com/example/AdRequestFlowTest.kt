@@ -18,6 +18,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -29,15 +30,19 @@ import java.util.concurrent.TimeUnit
 
 /**
  * End-to-end ad-request flow on a CI emulator (see
- * ad-request-emulator-test.yml): a fresh craftsman registers through the
- * real backend, logs in through the real UI, opens his own profile, and the
- * one-tap ad request (030) lands as a pending row. A stranger's profile must
- * NOT show the button.
+ * ad-request-emulator-test.yml): a pre-created, pre-confirmed test
+ * craftsman signs in over REST, logs in through the real UI, opens his own
+ * profile, and the one-tap ad request (030) lands as a pending row. A
+ * stranger's profile must NOT show the button.
  *
- * The account and craftsman are created over REST here because the app's own
- * registration form is a long multi-field walk; the part under test is the
- * owner gate + submit path, which needs a real owned row and a real session.
- * Cleanup deletes the craftsman row afterwards (ad_requests cascade).
+ * Credentials arrive as instrumentation arguments (emuEmail/emuPassword)
+ * from GitHub secrets: Supabase email confirmations are enforced on this
+ * project, so the test cannot sign up a fresh address and use it in the
+ * same run. The craftsman row is created over REST here because the app's
+ * own registration form is a long multi-field walk; the part under test is
+ * the owner gate + submit path, which needs a real owned row and a real
+ * session. Cleanup deletes the craftsman row afterwards (ad_requests
+ * cascade).
  *
  * UI driving follows StoreScreenshotTest: accessibility tree + node clicks,
  * never fixed coordinates, because Compose's wait-until-idle never settles
@@ -74,12 +79,15 @@ class AdRequestFlowTest {
     private fun apiUrl(path: String): String =
         com.example.BuildConfig.SUPABASE_URL.trim().trimEnd('/') + path
 
-    private fun signupAndCraftsman(): TestAccount {
-        val stamp = System.currentTimeMillis()
-        val account = TestAccount(
-            email = "emadtest$stamp@gmail.com",
-            password = "TestPass2026!"
+    private fun loginAndCraftsman(): TestAccount {
+        val args = InstrumentationRegistry.getArguments()
+        val email = args.getString("emuEmail").orEmpty()
+        val password = args.getString("emuPassword").orEmpty()
+        assertTrue(
+            "missing instrumentation args emuEmail/emuPassword (set EMU_TEST_* secrets)",
+            email.isNotBlank() && password.isNotBlank()
         )
+        val account = TestAccount(email = email, password = password)
         val client = http()
         val jsonType = "application/json; charset=utf-8".toMediaType()
 
@@ -88,11 +96,11 @@ class AdRequestFlowTest {
                 resp.code to (resp.body?.string().orEmpty())
             }
 
-        // Sign up (confirmations are off for this project, as the app's own
-        // email registration relies on an immediate session).
-        val (signupCode, signupBody) = call(
+        // Sign in with the pre-confirmed test account (confirmations are
+        // enforced on this project; see the class doc).
+        val (signinCode, signinBody) = call(
             Request.Builder()
-                .url(apiUrl("/auth/v1/signup"))
+                .url(apiUrl("/auth/v1/token?grant_type=password"))
                 .post(
                     JSONObject()
                         .put("email", account.email)
@@ -102,28 +110,25 @@ class AdRequestFlowTest {
                 .header("apikey", com.example.BuildConfig.SUPABASE_ANON_KEY)
                 .build()
         )
-        assertTrue("signup failed ($signupCode): $signupBody", signupCode in 200..299)
-        var root = JSONObject(signupBody)
-        if (!root.has("access_token")) {
-            val (signinCode, signinBody) = call(
-                Request.Builder()
-                    .url(apiUrl("/auth/v1/token?grant_type=password"))
-                    .post(
-                        JSONObject()
-                            .put("email", account.email)
-                            .put("password", account.password)
-                            .toString().toRequestBody(jsonType)
-                    )
-                    .header("apikey", com.example.BuildConfig.SUPABASE_ANON_KEY)
-                    .build()
-            )
-            assertTrue("signin failed ($signinCode): $signinBody", signinCode in 200..299)
-            root = JSONObject(signinBody)
-        }
+        assertTrue("signin failed ($signinCode): $signinBody", signinCode in 200..299)
+        val root = JSONObject(signinBody)
         account.accessToken = root.optString("access_token")
         account.userId = root.optJSONObject("user")?.optString("id").orEmpty()
-        assertTrue("no user id in auth response: $signupBody", account.userId.isNotBlank())
+        assertTrue("no user id in auth response: $signinBody", account.userId.isNotBlank())
         assertTrue("no access token", account.accessToken.isNotBlank())
+
+        // This account exists only for this test: drop leftovers from a
+        // previously interrupted run so the directory has exactly one
+        // "EM AdTest Craftsman" card to find.
+        runCatching {
+            val req = Request.Builder()
+                .url(apiUrl("/rest/v1/craftsmen?owner_id=eq.${account.userId}"))
+                .delete()
+                .header("apikey", account.accessToken)
+                .header("Authorization", "Bearer ${account.accessToken}")
+                .build()
+            client.newCall(req).execute().close()
+        }
 
         // Owned craftsman row, published so the directory shows it.
         val (insertCode, insertBody) = call(
@@ -151,14 +156,10 @@ class AdRequestFlowTest {
                 .build()
         )
         assertTrue("craftsman insert failed ($insertCode): $insertBody", insertCode in 200..299)
-        account.craftsmanId = JSONObject(insertBody).optJSONArray("data")?.let {
-            // PostgREST representation is a JSON array.
-            if (it.length() > 0) it.getJSONObject(0).optString("id") else ""
-        }.orEmpty()
-        if (account.craftsmanId.isBlank()) {
-            val first = insertBody.trim().removePrefix("[").substringBefore("]")
-            account.craftsmanId = JSONObject(first).optString("id")
-        }
+        // PostgREST representation is a JSON array.
+        val created = JSONArray(insertBody.trim())
+        account.craftsmanId =
+            if (created.length() > 0) created.getJSONObject(0).optString("id") else ""
         assertTrue("no craftsman id in insert response: $insertBody", account.craftsmanId.isNotBlank())
         return account
     }
@@ -318,7 +319,7 @@ class AdRequestFlowTest {
 
     @Test
     fun ownerCanRequestAdAndStrangerCannot() {
-        val account = signupAndCraftsman()
+        val account = loginAndCraftsman()
         try {
             runBlocking {
                 AppPreferencesManager.setOnboardingDone(context, true)

@@ -1,17 +1,23 @@
 # Herafi DZ — ad-request flow on a CI emulator
 #
-# Runs AdRequestFlowTest end to end against the live backend: a fresh
-# craftsman signs up over REST, logs in through the real UI, opens his own
-# profile, sends a one-tap wilaya ad request, and the test verifies the
-# pending row landed server-side and that a stranger's profile shows no
-# ad-request button. Screenshots + accessibility dumps are uploaded as
-# evidence either way.
+# Runs AdRequestFlowTest end to end against the live backend: a
+# pre-created, pre-confirmed test craftsman signs in over REST, logs in
+# through the real UI, opens his own profile, sends a one-tap wilaya ad
+# request, and the test verifies the pending row landed server-side and
+# that a stranger's profile shows no ad-request button. Screenshots +
+# accessibility dumps are uploaded as evidence either way.
 #
 # Manual only: emulator runs are minutes of runner time and create real
 # (then deleted) backend rows, so this belongs to feature verification,
 # not to every push.
 #
-# Required repository secrets: SUPABASE_URL, SUPABASE_ANON_KEY.
+# Required repository secrets: SUPABASE_URL, SUPABASE_ANON_KEY,
+# EMU_TEST_EMAIL, EMU_TEST_PASSWORD. The EMU pair is a dedicated Supabase
+# test user created pre-confirmed in the dashboard (Authentication ->
+# Users -> Add user -> Auto confirm), because email confirmations are
+# enforced on this project and a same-run signup cannot sign in. The test
+# passes them to the app as instrumentation arguments; they appear only
+# in the ephemeral CI runner's process list, never in logs/artifacts.
 
 name: Ad request emulator test
 
@@ -30,14 +36,16 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Fail early if Supabase secrets are missing
-        if: env.SUPABASE_URL == '' || env.SUPABASE_ANON_KEY == ''
+      - name: Fail early if required secrets are missing
+        if: env.SUPABASE_URL == '' || env.SUPABASE_ANON_KEY == '' || env.EMU_TEST_EMAIL == '' || env.EMU_TEST_PASSWORD == ''
         run: |
-          echo "::error::Required secrets SUPABASE_URL / SUPABASE_ANON_KEY are empty."
+          echo "::error::Required secrets SUPABASE_URL / SUPABASE_ANON_KEY / EMU_TEST_EMAIL / EMU_TEST_PASSWORD are empty."
           exit 1
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          EMU_TEST_EMAIL: ${{ secrets.EMU_TEST_EMAIL }}
+          EMU_TEST_PASSWORD: ${{ secrets.EMU_TEST_PASSWORD }}
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -73,6 +81,9 @@ jobs:
 
       - name: Run the ad-request flow on the emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          EMU_TEST_EMAIL: ${{ secrets.EMU_TEST_EMAIL }}
+          EMU_TEST_PASSWORD: ${{ secrets.EMU_TEST_PASSWORD }}
         with:
           api-level: 34
           target: google_apis
@@ -87,13 +98,13 @@ jobs:
             adb install -r -t app/build/outputs/apk/debug/app-debug.apk || echo "INSTALL_APP_FAILED"
             adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || echo "INSTALL_TEST_FAILED"
             adb shell pm grant com.aistudio.algeriacraftsmen.dzmprq android.permission.POST_NOTIFICATIONS || echo "GRANT_FAILED"
-            adb shell am instrument -w -e class com.example.AdRequestFlowTest com.aistudio.algeriacraftsmen.dzmprq.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1 || echo "INSTRUMENT_EXIT_NONZERO"
+            adb shell am instrument -w -e class com.example.AdRequestFlowTest -e emuEmail "$EMU_TEST_EMAIL" -e emuPassword "$EMU_TEST_PASSWORD" com.aistudio.algeriacraftsmen.dzmprq.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1 || echo "INSTRUMENT_EXIT_NONZERO"
             tail -80 instrument.txt
-            grep -q "OK (1 test)" instrument.txt || { echo "::error::the ad-request flow test failed; see instrument.txt and the evidence artifact"; exit 1; }
             adb logcat -d -t 4000 > logcat.txt || true
             adb root || true
             adb pull /data/data/com.aistudio.algeriacraftsmen.dzmprq/files/ad-flow ad-flow || echo "PULL_FAILED"
             ls -la ad-flow || true
+            grep -q "OK (1 test)" instrument.txt || { echo "::error::the ad-request flow test failed; see instrument.txt and the evidence artifact"; exit 1; }
 
       - name: Upload evidence artifact
         if: always()
