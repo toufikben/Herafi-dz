@@ -458,7 +458,13 @@ fun HomeScreen(
                                     onSearchQueryChange = { viewModel.setSearchQuery(it) },
                                     onWilayaSelect = { viewModel.selectWilaya(it) },
                                     onSortSelect = { viewModel.setSortOption(it) },
-                                    onLanguageSelect = { viewModel.setLanguage(it) },
+                                    // Persist via the String overload: the
+                                    // in-memory AppLanguage overload only sets
+                                    // filterState, which languageOverride
+                                    // ("ar" default) always shadows in
+                                    // HomeScreen's language resolution, so the
+                                    // pill silently did nothing.
+                                    onLanguageSelect = { viewModel.setLanguage(it.code) },
                                     onResetFilters = { viewModel.clearAllFilters() }
                                 )
                             }
