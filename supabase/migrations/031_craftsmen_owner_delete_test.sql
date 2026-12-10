@@ -10,7 +10,7 @@ begin
         where schemaname = 'public' and tablename = 'craftsmen'
           and policyname = 'owners can delete own craftsmen'
           and cmd = 'DELETE'
-          and roles @> array['authenticated']
+          and 'authenticated' = any(roles)
     ) then
         raise exception 'FAIL 031-01: owner delete policy missing';
     end if;
