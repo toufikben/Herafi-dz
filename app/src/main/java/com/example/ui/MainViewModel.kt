@@ -692,9 +692,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         // The button shows for any signed-in owner of the tapped profile,
         // but ownedCraftsman only resolves for CRAFTSMAN-typed users; fall
         // back to the owned row directly so the tap never silently no-ops.
-        val craftsmanId = ownedCraftsman.value?.id
+        val rawCraftsmanId = ownedCraftsman.value?.id
             ?: allCraftsmen.value.firstOrNull { it.ownerId == currentUser.value?.id }?.id
             ?: return
+        // Room stores server rows as "remote_<uuid>" (toLocalEntity); the
+        // server column is a uuid, so the prefix must come off (same strip
+        // refreshReviewsForCraftsman does). Sending it verbatim made every
+        // ad request fail with an invalid-uuid 400.
+        val craftsmanId = rawCraftsmanId.removePrefix("remote_")
         viewModelScope.launch {
             val api = SupabaseApiProvider.create(userRepository.getSupabaseAccessToken())
             val result = runCatching {
@@ -706,6 +711,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
             val error = result.exceptionOrNull()
+            if (error != null) {
+                android.util.Log.w(
+                    "HerafiAds",
+                    "submitAdRequest failed type=${error.javaClass.name} " +
+                        "httpCode=${(error as? retrofit2.HttpException)?.code()} msg=${error.message}"
+                )
+            }
             val key = when {
                 result.isSuccess -> "ad_request_sent_ok"
                 (error as? retrofit2.HttpException)?.code() == 409 -> "ad_request_duplicate"
