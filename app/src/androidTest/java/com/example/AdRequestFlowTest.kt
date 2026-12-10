@@ -44,9 +44,11 @@ import java.util.concurrent.TimeUnit
  * session. Cleanup deletes the craftsman row afterwards (ad_requests
  * cascade).
  *
- * UI driving follows StoreScreenshotTest: accessibility tree + node clicks,
+ * UI driving follows StoreScreenshotTest: accessibility tree + node taps,
  * never fixed coordinates, because Compose's wait-until-idle never settles
- * behind the emulator launcher dialogs.
+ * behind the emulator launcher dialogs. Compose testTags do not surface in
+ * the UiAutomator tree (viewIdResourceName stays empty), so every step
+ * finds nodes by their visible Arabic label instead.
  */
 @RunWith(AndroidJUnit4::class)
 class AdRequestFlowTest {
@@ -315,6 +317,11 @@ class AdRequestFlowTest {
         runCatching { capture("failure_$name") }
     }
 
+    private fun editTextNodes(): List<AccessibilityNodeInfo> =
+        screenNodes()
+            .filter { (it.className?.toString() ?: "").contains("EditText") }
+            .sortedBy { bounds(it).top }
+
     // ---- The flow ----------------------------------------------------------
 
     @Test
@@ -328,43 +335,65 @@ class AdRequestFlowTest {
             }
 
             ActivityScenario.launch(MainActivity::class.java).use {
-                // Sign in with the fresh account (email tab).
+                // Sign in with the test account (email tab).
                 val loginBtn = awaitNode(what = "login icon button") {
-                    findByTag("login_icon_button")
+                    findByTextExact("تسجيل دخول المستعمل")
                 }
                 clickNode(loginBtn)
 
-                val emailTab = awaitNode(what = "email login tab") { findByTag("login_method_email") }
+                val emailTab = awaitNode(what = "email login tab") {
+                    findByTextExact("الدخول بالبريد")
+                }
                 clickNode(emailTab)
 
-                val emailInput = awaitNode(what = "email input") { findByTag("auth_email_input") }
+                val emailInput = awaitNode(what = "email input") {
+                    editTextNodes().firstOrNull()
+                }
                 setText(emailInput, account.email)
-                val passInput = awaitNode(what = "password input") { findByTag("auth_password_input") }
+                val passInput = awaitNode(what = "password input") {
+                    editTextNodes().getOrNull(1)
+                }
                 setText(passInput, account.password)
-                val submit = awaitNode(what = "auth submit") { findByTag("auth_submit_button") }
+                val submit = awaitNode(what = "auth submit") { findByTextExact("دخول") }
                 clickNode(submit)
-                awaitGone(30_000, "auth dialog after login") { findByTag("auth_dialog_card") }
+                awaitGone(30_000, "auth dialog password field") {
+                    findByTextContains("كلمة المرور")
+                }
                 capture("after_login")
+                Thread.sleep(3_000) // let the session / owned-craftsman load settle
 
-                // Directory → own craftsman card → detail sheet shows the button.
-                val ownCard = awaitNode(what = "own craftsman card") {
+                // Filter the directory to the test craftsman (the default
+                // rating sort would bury a zero-review row), then open it.
+                val searchInput = awaitNode(what = "directory search") {
+                    editTextNodes().firstOrNull()
+                }
+                setText(searchInput, "EM AdTest")
+                Thread.sleep(3_000)
+                val ownCard = awaitNode(what = "own craftsman card", timeoutMs = 30_000) {
                     findByTextContains("EM AdTest Craftsman")
                 }
                 clickNode(ownCard)
-                val adButton = awaitNode(what = "ad request button") {
-                    findByTag("detail_request_ad_button")
+                val adButton = awaitNode(what = "ad request button", timeoutMs = 30_000) {
+                    findByTextContains("اطلب إعلاناً لهذا المحل")
                 }
                 capture("own_detail")
                 clickNode(adButton)
 
-                // Tier chooser → wilaya.
+                // Tier chooser -> wilaya.
                 val wilayaBtn = awaitNode(what = "wilaya tier button") {
-                    findByTextContains("ولائي")
+                    findByTextContains("إعلان ولائي")
                 }
                 capture("tier_dialog")
                 clickNode(wilayaBtn)
 
-                // Server received the pending request (visible to its owner).
+                // Confirmation snackbar first (it auto-dismisses), then the
+                // authoritative server-side check.
+                val okText = awaitNode(what = "sent confirmation", timeoutMs = 20_000) {
+                    findByTextContains("تم إرسال طلب الإعلان")
+                }
+                assertTrue(okText.isVisibleToUser)
+                capture("after_submit")
+
                 val deadline = SystemClock.uptimeMillis() + 30_000
                 var landed = false
                 while (SystemClock.uptimeMillis() < deadline && !landed) {
@@ -372,27 +401,24 @@ class AdRequestFlowTest {
                     if (!landed) Thread.sleep(1_500)
                 }
                 assertTrue("ad request never landed on the server", landed)
-                val okText = awaitNode(what = "sent confirmation") {
-                    findByTextContains("تم إرسال طلب الإعلان")
-                }
-                assertTrue(okText.isVisibleToUser)
-                capture("after_submit")
 
-                // Close the sheet, open someone else's profile: no button.
+                // Close the sheet, clear the filter, open someone else's
+                // profile: no ad-request button there.
                 instrumentation.uiAutomation.performGlobalAction(
                     android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK
                 )
                 Thread.sleep(2_000)
-                val otherCard = awaitNode(what = "another craftsman card") {
-                    screenNodes().firstOrNull {
-                        it.isClickable && textOf(it).isNotBlank() &&
-                            !textOf(it).contains("EM AdTest Craftsman") &&
-                            bounds(it).top > 200
-                    }
+                val searchAgain = awaitNode(what = "directory search after back") {
+                    editTextNodes().firstOrNull()
+                }
+                setText(searchAgain, "")
+                Thread.sleep(3_000)
+                val otherCard = awaitNode(what = "another craftsman card", timeoutMs = 30_000) {
+                    findByTextContains("سفيان تكنو كهرباء")
                 }
                 clickNode(otherCard)
                 Thread.sleep(3_000)
-                val leaked = findByTag("detail_request_ad_button")
+                val leaked = findByTextContains("اطلب إعلاناً لهذا المحل")
                 if (leaked != null) {
                     dumpEvidence("button_on_stranger")
                     fail("ad request button visible on a stranger's profile")
