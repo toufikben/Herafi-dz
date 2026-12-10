@@ -77,7 +77,7 @@ class AdRequestFlowTest {
     private fun signupAndCraftsman(): TestAccount {
         val stamp = System.currentTimeMillis()
         val account = TestAccount(
-            email = "emadtest$stamp@example.com",
+            email = "emadtest$stamp@gmail.com",
             password = "TestPass2026!"
         )
         val client = http()
