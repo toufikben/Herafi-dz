@@ -354,7 +354,13 @@ class AdRequestFlowTest {
                     editTextNodes().getOrNull(1)
                 }
                 setText(passInput, account.password)
-                val submit = awaitNode(what = "auth submit") { findByTextExact("دخول") }
+                // Two nodes read exactly "دخول": the login tab at the top and
+                // the submit button below the fields. Take the lowest one.
+                val submit = awaitNode(what = "auth submit") {
+                    screenNodes()
+                        .filter { textOf(it).trim() == "دخول" }
+                        .maxByOrNull { bounds(it).top }
+                }
                 clickNode(submit)
                 awaitGone(30_000, "auth dialog password field") {
                     findByTextContains("كلمة المرور")
