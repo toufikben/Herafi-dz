@@ -102,8 +102,8 @@ jobs:
             # package"). Installing and running the instrumentation by hand
             # keeps the app installed so the files can be pulled out.
             ./gradlew assembleUserDebug assembleUserDebugAndroidTest --no-daemon || echo "GRADLE_FAILED"
-            adb install -r -t app/build/outputs/apk/user/debug/app-debug.apk || echo "INSTALL_APP_FAILED"
-            adb install -r -t app/build/outputs/apk/androidTest/user/debug/app-debug-androidTest.apk || echo "INSTALL_TEST_FAILED"
+            adb install -r -t app/build/outputs/apk/user/debug/app-user-debug.apk || echo "INSTALL_APP_FAILED"
+            adb install -r -t app/build/outputs/apk/androidTest/user/debug/app-user-debug-androidTest.apk || echo "INSTALL_TEST_FAILED"
             # The app asks for notifications on first frame; granted here so the
             # system prompt does not sit over every screenshot.
             adb shell pm grant com.aistudio.algeriacraftsmen.dzmprq android.permission.POST_NOTIFICATIONS || echo "GRANT_FAILED"

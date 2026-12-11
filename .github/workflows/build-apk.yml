@@ -91,7 +91,7 @@ jobs:
       - name: Verify the APK is signed with the upload key
         run: |
           SIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          for APK in app/build/outputs/apk/user/release/app-release.apk app/build/outputs/apk/admin/release/app-release.apk; do
+          for APK in app/build/outputs/apk/user/release/app-user-release.apk app/build/outputs/apk/admin/release/app-admin-release.apk; do
             test -f "$APK" || { echo "::error::missing $APK"; exit 1; }
             "$SIGNER" verify --print-certs "$APK" | head -20
             CERT=$("$SIGNER" verify --print-certs "$APK" | grep -i "Signer #1 certificate DN" || true)
@@ -106,7 +106,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Herafi-DZ-v${{ steps.version.outputs.version }}-release.apk
-          path: app/build/outputs/apk/user/release/app-release.apk
+          path: app/build/outputs/apk/user/release/app-user-release.apk
           # Actions artifact storage on a free plan is small and shared with the
           # GitHub Release asset below, which is the copy people actually install.
           retention-days: 3
@@ -119,7 +119,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Herafi-DZ-Admin-v${{ steps.version.outputs.version }}-release.apk
-          path: app/build/outputs/apk/admin/release/app-release.apk
+          path: app/build/outputs/apk/admin/release/app-admin-release.apk
           retention-days: 3
           if-no-files-found: warn
         continue-on-error: true
@@ -137,7 +137,7 @@ jobs:
 
       - name: Verify the AAB carries the upload key
         run: |
-          AAB=app/build/outputs/bundle/user/release/app-release.aab
+          AAB=app/build/outputs/bundle/user/release/app-user-release.aab
           test -f "$AAB" || { echo "::error::no AAB was produced"; exit 1; }
           keytool -printcert -jarfile "$AAB" | grep -i "Owner:" | head -2
           if keytool -printcert -jarfile "$AAB" | grep -qi "CN=Android Debug"; then
@@ -150,7 +150,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Herafi-DZ-v${{ steps.version.outputs.version }}-release.aab
-          path: app/build/outputs/bundle/user/release/app-release.aab
+          path: app/build/outputs/bundle/user/release/app-user-release.aab
           retention-days: 3
           if-no-files-found: error
 
@@ -158,7 +158,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Herafi-DZ-Admin-v${{ steps.version.outputs.version }}-release.aab
-          path: app/build/outputs/bundle/admin/release/app-release.aab
+          path: app/build/outputs/bundle/admin/release/app-admin-release.aab
           retention-days: 3
           if-no-files-found: warn
         continue-on-error: true
@@ -175,9 +175,9 @@ jobs:
             Changes:
             - ${{ github.event.head_commit.message }}
           files: |
-            app/build/outputs/apk/user/release/app-release.apk
-            app/build/outputs/bundle/user/release/app-release.aab
-            app/build/outputs/apk/admin/release/app-release.apk
+            app/build/outputs/apk/user/release/app-user-release.apk
+            app/build/outputs/bundle/user/release/app-user-release.aab
+            app/build/outputs/apk/admin/release/app-admin-release.apk
           fail_on_unmatched_files: false
           generate_release_notes: false
         env:

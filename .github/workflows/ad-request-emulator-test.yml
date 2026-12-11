@@ -95,8 +95,8 @@ jobs:
             adb shell settings put secure show_ime_with_hard_keyboard 0
             adb shell settings put global hide_error_dialogs 1
             ./gradlew assembleUserDebug assembleUserDebugAndroidTest --no-daemon || echo "GRADLE_FAILED"
-            adb install -r -t app/build/outputs/apk/user/debug/app-debug.apk || echo "INSTALL_APP_FAILED"
-            adb install -r -t app/build/outputs/apk/androidTest/user/debug/app-debug-androidTest.apk || echo "INSTALL_TEST_FAILED"
+            adb install -r -t app/build/outputs/apk/user/debug/app-user-debug.apk || echo "INSTALL_APP_FAILED"
+            adb install -r -t app/build/outputs/apk/androidTest/user/debug/app-user-debug-androidTest.apk || echo "INSTALL_TEST_FAILED"
             adb shell pm grant com.aistudio.algeriacraftsmen.dzmprq android.permission.POST_NOTIFICATIONS || echo "GRANT_FAILED"
             adb shell am instrument -w -e class com.example.AdRequestFlowTest -e emuEmail "$EMU_TEST_EMAIL" -e emuPassword "$EMU_TEST_PASSWORD" com.aistudio.algeriacraftsmen.dzmprq.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1 || echo "INSTRUMENT_EXIT_NONZERO"
             tail -80 instrument.txt
