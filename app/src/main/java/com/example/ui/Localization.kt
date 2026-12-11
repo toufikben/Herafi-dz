@@ -833,6 +833,9 @@ object Localization {
                 "admin_tier_none" -> when (lang) { AppLanguage.AR -> "بدون إعلان"; AppLanguage.FR -> "Sans annonce"; AppLanguage.EN -> "No ad" }
                 "admin_queue_empty" -> when (lang) { AppLanguage.AR -> "لا توجد طلبات معلّقة"; AppLanguage.FR -> "Aucune demande en attente"; AppLanguage.EN -> "No pending requests" }
                 "admin_temp_password_hint" -> when (lang) { AppLanguage.AR -> "كلمة مرور مؤقتة يسلّمها الأدمن للحرفي ويغيّرها بعد أول دخول"; AppLanguage.FR -> "Mot de passe temporaire remis à l'artisan, à changer après la première connexion"; AppLanguage.EN -> "Temporary password handed to the craftsman, changed after first sign-in" }
+                "settings_share_title" -> when (lang) { AppLanguage.AR -> "شارك التطبيق"; AppLanguage.FR -> "Partager l'application"; AppLanguage.EN -> "Share the app" }
+                "settings_copy_link" -> when (lang) { AppLanguage.AR -> "نسخ رابط المتجر"; AppLanguage.FR -> "Copier le lien du store"; AppLanguage.EN -> "Copy store link" }
+                "settings_copied" -> when (lang) { AppLanguage.AR -> "تم نسخ الرابط"; AppLanguage.FR -> "Lien copié"; AppLanguage.EN -> "Link copied" }
                 else -> key
             }
             var result = raw

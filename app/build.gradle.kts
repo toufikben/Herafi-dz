@@ -14,7 +14,7 @@ android {
     applicationId = "com.aistudio.algeriacraftsmen.dzmprq"
     minSdk = 24
     targetSdk = 36
-    versionCode = 19
+    versionCode = 20
     versionName = "1.9.0"
     buildConfigField("boolean", "IS_ADMIN", "false")
 
@@ -128,6 +128,7 @@ dependencies {
   implementation(libs.kotlinx.coroutines.core)
   implementation(libs.logging.interceptor)
   implementation(libs.moshi.kotlin)
+  implementation(libs.zxing.core)
   implementation(libs.okhttp)
   // implementation(libs.play.services.location)
   implementation(libs.retrofit)

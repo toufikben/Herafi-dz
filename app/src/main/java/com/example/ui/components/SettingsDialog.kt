@@ -51,6 +51,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -216,6 +225,8 @@ fun SettingsDialog(
                             )
                         }
                     }
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+                    ShareSection(language = language)
                 }
                 HorizontalDivider()
                 Button(
@@ -737,6 +748,75 @@ private fun proExpiryDate(expiresAt: String?): String? =
  * purchases are verified server-side (Edge Function) before this flips to the
  * active state.
  */
+@Composable
+private fun ShareSection(language: AppLanguage) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val playUrl =
+        "https://play.google.com/store/apps/details?id=com.aistudio.algeriacraftsmen.dzmprq"
+    val qr = remember(playUrl) { qrBitmapOrNull(playUrl) }
+    SectionHeader(
+        icon = Icons.Default.Share,
+        title = Localization.Ui.text("settings_share_title", language)
+    )
+    Spacer(modifier = Modifier.height(8.dp))
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        )
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (qr != null) {
+                Image(
+                    bitmap = qr,
+                    contentDescription = Localization.Ui.text("settings_share_title", language),
+                    modifier = Modifier.size(180.dp).testTag("settings_qr")
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+            Text(
+                text = playUrl,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.testTag("settings_store_link")
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(
+                onClick = {
+                    clipboard.setText(AnnotatedString(playUrl))
+                    Toast.makeText(
+                        context,
+                        Localization.Ui.text("settings_copied", language),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                },
+                modifier = Modifier.testTag("settings_copy_link")
+            ) {
+                Text(Localization.Ui.text("settings_copy_link", language))
+            }
+        }
+    }
+}
+
+private fun qrBitmapOrNull(url: String): androidx.compose.ui.graphics.ImageBitmap? = runCatching {
+    val size = 512
+    val matrix = QRCodeWriter().encode(url, BarcodeFormat.QR_CODE, size, size)
+    val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.RGB_565)
+    for (x in 0 until size) {
+        for (y in 0 until size) {
+            bmp.setPixel(
+                x, y,
+                if (matrix.get(x, y)) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+            )
+        }
+    }
+    bmp.asImageBitmap()
+}.getOrNull()
+
 @Composable
 private fun ProSection(
     proState: ProUiState,
