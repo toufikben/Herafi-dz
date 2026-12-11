@@ -76,10 +76,10 @@ jobs:
             "${SUPABASE_URL}" "${SUPABASE_ANON_KEY}" > .env
 
       - name: Run unit tests
-        run: ./gradlew testDebugUnitTest --no-daemon
+        run: ./gradlew testUserDebugUnitTest testAdminDebugUnitTest --no-daemon
 
       - name: Run Android lint
-        run: ./gradlew lintDebug --no-daemon
+        run: ./gradlew lintUserDebug lintAdminDebug --no-daemon
 
       - name: Build release APK
         env:

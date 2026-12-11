@@ -473,7 +473,7 @@ private fun AdminAddAdvertiserForm(viewModel: MainViewModel, language: AppLangua
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedTextField(
                 value = skills, onValueChange = { skills = it },
-                label = { Text(lbl(language, "المهارات (افصل بفاصلة)", "Compétences (séparées par virgule)", "Skills (comma separated)") },
+                label = { Text(lbl(language, "المهارات (افصل بفاصلة)", "Compétences (séparées par virgule)", "Skills (comma separated)")) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().testTag("admin_skills_input")
             )
