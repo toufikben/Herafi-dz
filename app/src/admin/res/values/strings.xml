@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Admin flavor only: separate launcher name so both apps coexist
+         on the operator's phone ("Herafi DZ" + "Herafi DZ Admin"). -->
+    <string name="app_name">حرفي DZ أدمن</string>
+</resources>

@@ -35,7 +35,8 @@ android {
       dimension = "app"
       applicationId = "com.aistudio.algeriacraftsmen.admin"
       buildConfigField("boolean", "IS_ADMIN", "true")
-      resValue("string", "app_name", "حرفي DZ أدمن")
+      // App name for this flavor lives in src/admin/res/values/strings.xml
+      // (resValue needs a build feature that is off in this AGP version).
     }
   }
 
