@@ -137,7 +137,8 @@ jobs:
 
       - name: Verify the AAB carries the upload key
         run: |
-          AAB=app/build/outputs/bundle/user/release/app-user-release.aab
+          AAB=app/build/outputs/bundle/userRelease/app-user-release.aab
+          find app/build/outputs/bundle -type f | sort
           test -f "$AAB" || { echo "::error::no AAB was produced"; exit 1; }
           keytool -printcert -jarfile "$AAB" | grep -i "Owner:" | head -2
           if keytool -printcert -jarfile "$AAB" | grep -qi "CN=Android Debug"; then
@@ -150,7 +151,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Herafi-DZ-v${{ steps.version.outputs.version }}-release.aab
-          path: app/build/outputs/bundle/user/release/app-user-release.aab
+          path: app/build/outputs/bundle/userRelease/app-user-release.aab
           retention-days: 3
           if-no-files-found: error
 
@@ -158,7 +159,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Herafi-DZ-Admin-v${{ steps.version.outputs.version }}-release.aab
-          path: app/build/outputs/bundle/admin/release/app-admin-release.aab
+          path: app/build/outputs/bundle/adminRelease/app-admin-release.aab
           retention-days: 3
           if-no-files-found: warn
         continue-on-error: true
@@ -176,7 +177,7 @@ jobs:
             - ${{ github.event.head_commit.message }}
           files: |
             app/build/outputs/apk/user/release/app-user-release.apk
-            app/build/outputs/bundle/user/release/app-user-release.aab
+            app/build/outputs/bundle/userRelease/app-user-release.aab
             app/build/outputs/apk/admin/release/app-admin-release.apk
           fail_on_unmatched_files: false
           generate_release_notes: false
