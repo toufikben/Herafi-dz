@@ -1,0 +1,119 @@
+# Herafi DZ Admin — operator gate on a CI emulator
+#
+# Runs AdminGateFlowTest on the ADMIN flavor against the live backend:
+# the pre-confirmed test craftsman (not the operator) signs in through
+# the gate form and must be rejected and signed straight back out. This
+# proves the flavor entry point and gate without needing the real
+# operator password in CI. Screenshots + accessibility dumps are uploaded
+# as evidence either way.
+#
+# Manual only: emulator runs are minutes of runner time and create real
+# (then deleted) backend rows, so this belongs to feature verification,
+# not to every push.
+#
+# Required repository secrets: SUPABASE_URL, SUPABASE_ANON_KEY,
+# EMU_TEST_EMAIL, EMU_TEST_PASSWORD. The EMU pair is a dedicated Supabase
+# test user created pre-confirmed in the dashboard (Authentication ->
+# Users -> Add user -> Auto confirm), because email confirmations are
+# enforced on this project and a same-run signup cannot sign in. The test
+# passes them to the app as instrumentation arguments; they appear only
+# in the ephemeral CI runner's process list, never in logs/artifacts.
+
+name: Admin gate emulator test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  ad-flow:
+    name: Admin gate flow on emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Fail early if required secrets are missing
+        if: env.SUPABASE_URL == '' || env.SUPABASE_ANON_KEY == '' || env.EMU_TEST_EMAIL == '' || env.EMU_TEST_PASSWORD == ''
+        run: |
+          echo "::error::Required secrets SUPABASE_URL / SUPABASE_ANON_KEY / EMU_TEST_EMAIL / EMU_TEST_PASSWORD are empty."
+          exit 1
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          EMU_TEST_EMAIL: ${{ secrets.EMU_TEST_EMAIL }}
+          EMU_TEST_PASSWORD: ${{ secrets.EMU_TEST_PASSWORD }}
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Write Supabase secrets to .env
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          printf 'SUPABASE_URL=%s\nSUPABASE_ANON_KEY=%s\n' \
+            "${SUPABASE_URL}" "${SUPABASE_ANON_KEY}" > .env
+
+      - name: Create a debug keystore
+        run: |
+          keytool -genkeypair -v \
+            -keystore debug.keystore \
+            -alias androiddebugkey \
+            -storepass android -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the ad-request flow on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          EMU_TEST_EMAIL: ${{ secrets.EMU_TEST_EMAIL }}
+          EMU_TEST_PASSWORD: ${{ secrets.EMU_TEST_PASSWORD }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb shell settings put secure show_ime_with_hard_keyboard 0
+            adb shell settings put global hide_error_dialogs 1
+            ./gradlew assembleAdminDebug assembleAdminDebugAndroidTest --no-daemon || echo "GRADLE_FAILED"
+            adb install -r -t app/build/outputs/apk/admin/debug/app-debug.apk || echo "INSTALL_APP_FAILED"
+            adb install -r -t app/build/outputs/apk/androidTest/admin/debug/app-debug-androidTest.apk || echo "INSTALL_TEST_FAILED"
+            adb shell pm grant com.aistudio.algeriacraftsmen.admin android.permission.POST_NOTIFICATIONS || echo "GRANT_FAILED"
+            adb shell am instrument -w -e class com.example.AdminGateFlowTest -e emuEmail "$EMU_TEST_EMAIL" -e emuPassword "$EMU_TEST_PASSWORD" com.aistudio.algeriacraftsmen.admin.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1 || echo "INSTRUMENT_EXIT_NONZERO"
+            tail -80 instrument.txt
+            adb logcat -d -t 4000 > logcat.txt || true
+            adb root || true
+            adb pull /data/data/com.aistudio.algeriacraftsmen.admin/files/ad-flow ad-flow || echo "PULL_FAILED"
+            ls -la ad-flow || true
+            grep -q "OK (1 test)" instrument.txt || { echo "::error::the admin gate test failed; see instrument.txt and the evidence artifact"; exit 1; }
+
+      - name: Upload evidence artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: admin-gate-evidence
+          path: |
+            ad-flow
+            logcat.txt
+            instrument.txt
+          retention-days: 14
+          if-no-files-found: warn

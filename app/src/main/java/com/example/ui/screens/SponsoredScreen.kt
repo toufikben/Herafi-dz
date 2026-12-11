@@ -407,7 +407,7 @@ private fun formatDate(epochMillis: Long): String {
  * card is a convenience, not the guard.
  */
 @Composable
-private fun AdminAdRequestCard(
+internal fun AdminAdRequestCard(
     request: com.example.data.remote.RemoteAdRequest,
     language: AppLanguage,
     onApprove: () -> Unit,

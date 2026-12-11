@@ -215,6 +215,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val pendingAdRequests: StateFlow<List<com.example.data.remote.RemoteAdRequest>> =
         _pendingAdRequests
 
+    /** Every cached craftsman, for the admin flavor's manual-listing picker. */
+    val adminCraftsmen = allCraftsmen
+
     // Pagination is intentionally kept in the ViewModel so Room remains the offline source.
     private val craftsmenPageSize = 20
     private val loadedCraftsmenCount = MutableStateFlow(craftsmenPageSize)
@@ -759,6 +762,82 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Admin flavor: create a sponsored craftsman account server-side.
+     *  The Edge Function re-checks the operator email from the JWT; the
+     *  client-side guard here only avoids a pointless round trip. */
+    fun createAdvertiser(
+        name: String, email: String, password: String, phone: String,
+        whatsapp: String, categoryKey: String, wilayaCode: Int, commune: String,
+        yearsExperience: Int, description: String, skillsCsv: String,
+        tier: String, onResult: (Boolean) -> Unit
+    ) {
+        if (!com.example.data.remote.isOperatorEmail(currentUser.value?.email)) {
+            onResult(false)
+            return
+        }
+        viewModelScope.launch {
+            val api = SupabaseApiProvider.create(userRepository.getSupabaseAccessToken())
+            val body = mapOf<String, Any>(
+                "name" to name.trim(),
+                "email" to email.trim(),
+                "password" to password,
+                "phone" to phone.trim(),
+                "whatsapp" to whatsapp.trim(),
+                "category_key" to categoryKey,
+                "wilaya_code" to wilayaCode.toString(),
+                "commune" to commune.trim(),
+                "years_experience" to yearsExperience,
+                "description" to description.trim(),
+                "skills_csv" to skillsCsv.trim(),
+                "tier" to tier
+            )
+            val result = runCatching { api?.adminCreateCraftsman(body) }
+            val error = result.exceptionOrNull()
+            if (error != null) {
+                android.util.Log.w(
+                    "HerafiAds",
+                    "createAdvertiser failed type=${error.javaClass.name} " +
+                        "httpCode=${(error as? retrofit2.HttpException)?.code()} msg=${error.message}"
+                )
+            }
+            val ok = result.isSuccess && result.getOrNull() != null
+            userNotification.value = Localization.Ui.text(
+                if (ok) "admin_created_ok" else "admin_failed", language
+            )
+            if (ok) refreshSponsoredListings()
+            onResult(ok)
+        }
+    }
+
+    /** Admin flavor: manual placement sale for an existing craftsman (032). */
+    fun createManualListing(craftsmanId: String, tier: String) {
+        if (!com.example.data.remote.isOperatorEmail(currentUser.value?.email)) return
+        viewModelScope.launch {
+            val api = SupabaseApiProvider.create(userRepository.getSupabaseAccessToken())
+            val result = runCatching {
+                api?.adminCreateListing(
+                    mapOf(
+                        "p_craftsman_id" to craftsmanId.removePrefix("remote_"),
+                        "p_tier" to tier
+                    )
+                )
+            }
+            val error = result.exceptionOrNull()
+            if (error != null) {
+                android.util.Log.w(
+                    "HerafiAds",
+                    "createManualListing failed type=${error.javaClass.name} " +
+                        "httpCode=${(error as? retrofit2.HttpException)?.code()} msg=${error.message}"
+                )
+            }
+            val ok = result.isSuccess
+            userNotification.value = Localization.Ui.text(
+                if (ok) "ad_approve_ok" else "admin_failed", language
+            )
+            if (ok) refreshSponsoredListings()
+        }
+    }
+
     /** Single-flight guard: repeated sign-ins must not stack polling loops. */
     private var liveUpdatesJob: kotlinx.coroutines.Job? = null
 
@@ -1145,6 +1224,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             runCatching { database.craftsmanDao().clearBookmarks() }
         }
         userNotification.value = Localization.Ui.text("logged_out", language)
+    }
+
+    /** Admin flavor gate: a non-operator sign-in is signed straight back out. */
+    fun rejectNonOperator() {
+        logoutUser()
+        userNotification.value = Localization.Ui.text("admin_wrong_account", language)
     }
 
     // ------------------------------------------------------------------

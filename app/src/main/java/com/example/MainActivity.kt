@@ -103,7 +103,14 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 } else if (onboarded == true) {
-                    HomeScreen(viewModel = viewModel, languageOverride = languageOverride)
+                    if (com.example.BuildConfig.IS_ADMIN) {
+                        com.example.ui.screens.AdminScreen(
+                            viewModel = viewModel,
+                            language = language
+                        )
+                    } else {
+                        HomeScreen(viewModel = viewModel, languageOverride = languageOverride)
+                    }
                 }
                 // onboarded == null: the flag is still loading. Nothing is drawn
                 // for one frame or two, which is invisible next to a flash of the

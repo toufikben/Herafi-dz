@@ -821,6 +821,18 @@ object Localization {
                 "ad_reject" -> when (lang) { AppLanguage.AR -> "رفض"; AppLanguage.FR -> "Refuser"; AppLanguage.EN -> "Reject" }
                 "ad_approve_ok" -> when (lang) { AppLanguage.AR -> "تم تفعيل الإعلان"; AppLanguage.FR -> "Annonce activée"; AppLanguage.EN -> "Ad activated" }
                 "ad_reject_ok" -> when (lang) { AppLanguage.AR -> "تم رفض الطلب"; AppLanguage.FR -> "Demande refusée"; AppLanguage.EN -> "Request rejected" }
+                "admin_app_title" -> when (lang) { AppLanguage.AR -> "حرفي DZ — لوحة المشرف"; AppLanguage.FR -> "Herafi DZ — panneau opérateur"; AppLanguage.EN -> "Herafi DZ — Operator panel" }
+                "admin_only_operator" -> when (lang) { AppLanguage.AR -> "هذا التطبيق للمشرف فقط. سجّل دخولك بحساب المشرف."; AppLanguage.FR -> "Application réservée à l'opérateur. Connectez-vous avec le compte opérateur."; AppLanguage.EN -> "Operator-only app. Sign in with the operator account." }
+                "admin_wrong_account" -> when (lang) { AppLanguage.AR -> "هذا الحساب ليس حساب المشرف"; AppLanguage.FR -> "Ce compte n'est pas celui de l'opérateur"; AppLanguage.EN -> "This account is not the operator account" }
+                "admin_add_title" -> when (lang) { AppLanguage.AR -> "إضافة حرفي معلن"; AppLanguage.FR -> "Ajouter un artisan sponsorisé"; AppLanguage.EN -> "Add a sponsored craftsman" }
+                "admin_create_btn" -> when (lang) { AppLanguage.AR -> "إنشاء الحرفي والإعلان"; AppLanguage.FR -> "Créer l'artisan et l'annonce"; AppLanguage.EN -> "Create craftsman and ad" }
+                "admin_created_ok" -> when (lang) { AppLanguage.AR -> "تم إنشاء الحرفي بنجاح"; AppLanguage.FR -> "Artisan créé avec succès"; AppLanguage.EN -> "Craftsman created" }
+                "admin_failed" -> when (lang) { AppLanguage.AR -> "تعذر إنشاء الحرفي. تحقق من الاتصال وحاول مجددًا."; AppLanguage.FR -> "Création impossible. Vérifiez votre connexion et réessayez."; AppLanguage.EN -> "Could not create the craftsman. Check your connection and try again." }
+                "admin_active_title" -> when (lang) { AppLanguage.AR -> "الإعلانات النشطة"; AppLanguage.FR -> "Annonces actives"; AppLanguage.EN -> "Active ads" }
+                "admin_manual_title" -> when (lang) { AppLanguage.AR -> "إعلان يدوي لحرفي موجود"; AppLanguage.FR -> "Annonce manuelle pour un artisan existant"; AppLanguage.EN -> "Manual ad for an existing craftsman" }
+                "admin_tier_none" -> when (lang) { AppLanguage.AR -> "بدون إعلان"; AppLanguage.FR -> "Sans annonce"; AppLanguage.EN -> "No ad" }
+                "admin_queue_empty" -> when (lang) { AppLanguage.AR -> "لا توجد طلبات معلّقة"; AppLanguage.FR -> "Aucune demande en attente"; AppLanguage.EN -> "No pending requests" }
+                "admin_temp_password_hint" -> when (lang) { AppLanguage.AR -> "كلمة مرور مؤقتة يسلّمها الأدمن للحرفي ويغيّرها بعد أول دخول"; AppLanguage.FR -> "Mot de passe temporaire remis à l'artisan, à changer après la première connexion"; AppLanguage.EN -> "Temporary password handed to the craftsman, changed after first sign-in" }
                 else -> key
             }
             var result = raw

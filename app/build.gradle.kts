@@ -16,8 +16,27 @@ android {
     targetSdk = 36
     versionCode = 19
     versionName = "1.9.0"
+    buildConfigField("boolean", "IS_ADMIN", "false")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+  }
+
+  // Two flavors, one codebase: `user` is the store app (unchanged package),
+  // `admin` is the operator-only companion (separate package, so both can
+  // live side by side on the operator's phone). The admin flavor never goes
+  // to the public store listing; it is sideloaded / internal-tested only.
+  flavorDimensions += "app"
+  productFlavors {
+    create("user") {
+      dimension = "app"
+      applicationId = "com.aistudio.algeriacraftsmen.dzmprq"
+    }
+    create("admin") {
+      dimension = "app"
+      applicationId = "com.aistudio.algeriacraftsmen.admin"
+      buildConfigField("boolean", "IS_ADMIN", "true")
+      resValue("string", "app_name", "حرفي DZ أدمن")
+    }
   }
 
   signingConfigs {

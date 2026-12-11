@@ -99,6 +99,17 @@ interface SupabaseApi {
     @Headers("Prefer: return=minimal")
     suspend fun rejectAdRequest(@Body body: Map<String, String>)
 
+    /** Operator-only (admin flavor): creates the craftsman's auth account,
+     *  directory row and optional paid placement server-side. The Edge
+     *  Function re-checks the operator email from the JWT before writing. */
+    @POST("functions/v1/admin-create-craftsman")
+    suspend fun adminCreateCraftsman(@Body body: Map<String, Any>): AdminCreateResult
+
+    /** Operator-only (admin flavor): manual placement sale for an existing
+     *  craftsman. The RPC re-checks the operator email (032). */
+    @POST("rest/v1/rpc/admin_create_sponsored_listing")
+    suspend fun adminCreateListing(@Body body: Map<String, String>): String
+
     @POST("rest/v1/reviews")
     @Headers("Content-Profile: public", "Prefer: return=minimal")
     suspend fun createReview(
@@ -610,6 +621,14 @@ data class RemoteSubscription(
 data class AdRequestInsertBody(
     val craftsman_id: String,
     val tier: String
+)
+
+/** Result of the admin-create-craftsman Edge Function (admin flavor). */
+@JsonClass(generateAdapter = true)
+data class AdminCreateResult(
+    val user_id: String = "",
+    val craftsman_id: String = "",
+    val listing_id: String? = null
 )
 
 /** One pending ad request in the operator queue (030). */
