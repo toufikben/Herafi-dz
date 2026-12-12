@@ -47,9 +47,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.ContentType
-import androidx.compose.ui.semantics.contentType
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -147,8 +144,7 @@ private fun AdminLoginGate(viewModel: MainViewModel, language: AppLanguage) {
             label = { Text(Localization.emailLabel(language)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-            modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.EmailAddress }
-                .testTag("admin_email_input")
+            modifier = Modifier.fillMaxWidth().testTag("admin_email_input")
         )
         Spacer(modifier = Modifier.height(12.dp))
         OutlinedTextField(
@@ -158,8 +154,7 @@ private fun AdminLoginGate(viewModel: MainViewModel, language: AppLanguage) {
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password }
-                .testTag("admin_password_input")
+            modifier = Modifier.fillMaxWidth().testTag("admin_password_input")
         )
         Spacer(modifier = Modifier.height(4.dp))
         Row(
