@@ -757,6 +757,7 @@ fun HomeScreen(
                         language = language,
                         onDismiss = { viewModel.closeAdvertisePage() },
                         whatsappNumber = com.example.data.remote.AdvertiseContacts.WHATSAPP_NUMBER,
+                        email = com.example.data.remote.AdvertiseContacts.EMAIL,
                         telegramUser = com.example.data.remote.AdvertiseContacts.TELEGRAM_USER,
                         boostState = proUiState,
                         onBuyBoostNational = { (context as? Activity)?.let { viewModel.buyBoost(it, "boost_national") } },

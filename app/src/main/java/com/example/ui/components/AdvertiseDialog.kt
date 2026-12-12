@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -56,6 +57,8 @@ fun AdvertiseDialog(
     onDismiss: () -> Unit,
     /** Digits only, with country code, e.g. 213555123456. */
     whatsappNumber: String = "",
+    /** Operator mailbox shown when Play payment cannot be used. */
+    email: String = "",
     telegramUser: String = "",
     /** Live billing state when the in-app boost purchase is wired; null hides the section. */
     boostState: ProUiState? = null,
@@ -182,6 +185,32 @@ fun AdvertiseDialog(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("WhatsApp", fontSize = 12.sp)
+                    }
+                }
+                if (email.isNotBlank()) {
+                    if (whatsappNumber.isNotBlank()) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            runCatching {
+                                val intent = Intent(Intent.ACTION_SENDTO).apply {
+                                    data = Uri.parse("mailto:$email")
+                                    putExtra(Intent.EXTRA_SUBJECT, "طلب إعلان مميز — Herafi DZ")
+                                    putExtra(Intent.EXTRA_TEXT, message)
+                                }
+                                context.startActivity(intent)
+                            }
+                        },
+                        modifier = Modifier.testTag("advertise_email_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Email,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Email", fontSize = 12.sp)
                     }
                 }
                 if (telegramUser.isNotBlank()) {

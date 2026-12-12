@@ -14,7 +14,7 @@ android {
     applicationId = "com.aistudio.algeriacraftsmen.dzmprq"
     minSdk = 24
     targetSdk = 36
-    versionCode = 21
+    versionCode = 22
     versionName = "1.9.0"
     buildConfigField("boolean", "IS_ADMIN", "false")
 

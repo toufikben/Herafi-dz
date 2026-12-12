@@ -99,6 +99,7 @@ class MainActivity : ComponentActivity() {
                             language = language,
                             onDismiss = { viewModel.closeAdvertisePage() },
                             whatsappNumber = AdvertiseContacts.WHATSAPP_NUMBER,
+                            email = AdvertiseContacts.EMAIL,
                             telegramUser = AdvertiseContacts.TELEGRAM_USER
                         )
                     }
