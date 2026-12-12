@@ -323,6 +323,31 @@ class UserRepository(
     fun getCurrentUserId(): String? = prefs.getString("current_user_id", null)
 
     /**
+     * Opt-in "remember my password": the same EncryptedSharedPreferences file
+     * that already holds the session tokens, so the password is never stored
+     * weaker than the tokens it can replace. Written only after a successful
+     * sign-in with the box ticked; cleared when the box is unticked at sign-in.
+     * Logout deliberately keeps it, so the gate can prefill after sign-out.
+     */
+    fun saveRememberedCredentials(email: String, password: String) {
+        prefs.edit()
+            .putString("remembered_email", email.trim().lowercase())
+            .putString("remembered_password", password)
+            .apply()
+    }
+
+    fun clearRememberedCredentials() {
+        prefs.edit()
+            .remove("remembered_email")
+            .remove("remembered_password")
+            .apply()
+    }
+
+    fun rememberedEmail(): String = prefs.getString("remembered_email", null) ?: ""
+
+    fun rememberedPassword(): String = prefs.getString("remembered_password", null) ?: ""
+
+    /**
      * Converts transport/API failures into stable UI keys without exposing raw
      * server responses, URLs, tokens, or implementation details to the user.
      */

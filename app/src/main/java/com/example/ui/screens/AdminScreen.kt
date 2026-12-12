@@ -5,12 +5,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -41,6 +47,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.ContentType
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -98,14 +107,17 @@ fun AdminScreen(viewModel: MainViewModel, language: AppLanguage) {
 
 @Composable
 private fun AdminLoginGate(viewModel: MainViewModel, language: AppLanguage) {
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+    val savedEmail = remember { viewModel.rememberedEmail() }
+    var email by remember { mutableStateOf(savedEmail) }
+    var password by remember { mutableStateOf(viewModel.rememberedPassword()) }
+    var rememberMe by remember { mutableStateOf(savedEmail.isNotBlank()) }
     var errorKey by remember { mutableStateOf<String?>(null) }
     var submitting by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
@@ -135,7 +147,8 @@ private fun AdminLoginGate(viewModel: MainViewModel, language: AppLanguage) {
             label = { Text(Localization.emailLabel(language)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-            modifier = Modifier.fillMaxWidth().testTag("admin_email_input")
+            modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.EmailAddress }
+                .testTag("admin_email_input")
         )
         Spacer(modifier = Modifier.height(12.dp))
         OutlinedTextField(
@@ -145,8 +158,24 @@ private fun AdminLoginGate(viewModel: MainViewModel, language: AppLanguage) {
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            modifier = Modifier.fillMaxWidth().testTag("admin_password_input")
+            modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password }
+                .testTag("admin_password_input")
         )
+        Spacer(modifier = Modifier.height(4.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().testTag("admin_remember_row")
+        ) {
+            Checkbox(
+                checked = rememberMe,
+                onCheckedChange = { rememberMe = it },
+                modifier = Modifier.testTag("admin_remember_password")
+            )
+            Text(
+                text = Localization.Ui.text("remember_password", language),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
         errorKey?.let { key ->
             Spacer(modifier = Modifier.height(12.dp))
             Text(
@@ -160,7 +189,7 @@ private fun AdminLoginGate(viewModel: MainViewModel, language: AppLanguage) {
         Button(
             onClick = {
                 submitting = true
-                viewModel.loginUser(email.trim(), password) { err ->
+                viewModel.loginUser(email.trim(), password, rememberPassword = rememberMe) { err ->
                     errorKey = err
                     submitting = false
                 }
@@ -181,8 +210,10 @@ private fun AdminHome(viewModel: MainViewModel, language: AppLanguage) {
     val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().testTag("admin_home"),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        modifier = Modifier.fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .testTag("admin_home"),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item(key = "admin_header") {
@@ -253,7 +284,7 @@ private fun AdminHome(viewModel: MainViewModel, language: AppLanguage) {
         if (listings.isEmpty()) {
             item(key = "admin_active_empty") {
                 Text(
-                    text = Localization.Ui.text("admin_queue_empty", language),
+                    text = Localization.Ui.text("admin_active_empty", language),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -342,6 +373,7 @@ private fun AdminDropdown(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AdminAddAdvertiserForm(viewModel: MainViewModel, language: AppLanguage) {
     var name by remember { mutableStateOf("") }
@@ -478,23 +510,29 @@ private fun AdminAddAdvertiserForm(viewModel: MainViewModel, language: AppLangua
                 modifier = Modifier.fillMaxWidth().testTag("admin_skills_input")
             )
             Spacer(modifier = Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // FlowRow, not Row: three long Arabic labels do not fit one line,
+            // and a Row squeezes the last chip into a vertical column of
+            // one-letter lines. FlowRow wraps it whole to the next line.
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 FilterChip(
                     selected = tier == "none",
                     onClick = { tier = "none" },
-                    label = { Text(Localization.Ui.text("admin_tier_none", language)) },
+                    label = { Text(Localization.Ui.text("admin_tier_none", language), maxLines = 1) },
                     modifier = Modifier.testTag("admin_tier_none")
                 )
                 FilterChip(
                     selected = tier == "wilaya",
                     onClick = { tier = "wilaya" },
-                    label = { Text(Localization.Ui.text("boost_wilaya_button", language)) },
+                    label = { Text(Localization.Ui.text("boost_wilaya_button", language), maxLines = 1) },
                     modifier = Modifier.testTag("admin_tier_wilaya")
                 )
                 FilterChip(
                     selected = tier == "national",
                     onClick = { tier = "national" },
-                    label = { Text(Localization.Ui.text("boost_national_button", language)) },
+                    label = { Text(Localization.Ui.text("boost_national_button", language), maxLines = 1) },
                     modifier = Modifier.testTag("admin_tier_national")
                 )
             }
@@ -546,6 +584,7 @@ private fun AdminAddAdvertiserForm(viewModel: MainViewModel, language: AppLangua
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AdminManualListingForm(
     viewModel: MainViewModel,
@@ -571,17 +610,20 @@ private fun AdminManualListingForm(
                 modifier = Modifier.fillMaxWidth().testTag("admin_manual_craftsman")
             )
             Spacer(modifier = Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 FilterChip(
                     selected = tier == "wilaya",
                     onClick = { tier = "wilaya" },
-                    label = { Text(Localization.Ui.text("boost_wilaya_button", language)) },
+                    label = { Text(Localization.Ui.text("boost_wilaya_button", language), maxLines = 1) },
                     modifier = Modifier.testTag("admin_manual_tier_wilaya")
                 )
                 FilterChip(
                     selected = tier == "national",
                     onClick = { tier = "national" },
-                    label = { Text(Localization.Ui.text("boost_national_button", language)) },
+                    label = { Text(Localization.Ui.text("boost_national_button", language), maxLines = 1) },
                     modifier = Modifier.testTag("admin_manual_tier_national")
                 )
             }

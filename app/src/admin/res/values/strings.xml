@@ -2,5 +2,5 @@
 <resources>
     <!-- Admin flavor only: separate launcher name so both apps coexist
          on the operator's phone ("Herafi DZ" + "Herafi DZ Admin"). -->
-    <string name="app_name">حرفي DZ أدمن</string>
+    <string name="app_name">Herafi DZ Admin</string>
 </resources>

@@ -672,7 +672,7 @@ fun HomeScreen(
                             )
                         },
                         onLogin = { email, password, onResult ->
-                            viewModel.loginUser(email, password, onResult)
+                            viewModel.loginUser(email, password, onResult = onResult)
                         },
                         onRegisterClient = { fullName, email, password, phone, wilayaCode, onError ->
                             viewModel.registerUser(

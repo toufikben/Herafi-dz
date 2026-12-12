@@ -1028,10 +1028,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun loginUser(email: String, password: String, onResult: (String?) -> Unit) {
+    fun rememberedEmail(): String = userRepository.rememberedEmail()
+
+    fun rememberedPassword(): String = userRepository.rememberedPassword()
+
+    /**
+     * @param rememberPassword null (default) leaves any remembered credentials
+     * untouched — the main app's dialog never asks. The admin gate passes its
+     * checkbox: true stores the credentials in the encrypted prefs on success,
+     * false clears them.
+     */
+    fun loginUser(
+        email: String,
+        password: String,
+        rememberPassword: Boolean? = null,
+        onResult: (String?) -> Unit
+    ) {
         viewModelScope.launch {
             when (val res = userRepository.loginUser(email, password)) {
                 is com.example.data.AuthResult.Success -> {
+                    when (rememberPassword) {
+                        true -> userRepository.saveRememberedCredentials(email, password)
+                        false -> userRepository.clearRememberedCredentials()
+                        null -> Unit
+                    }
                     currentUser.value = res.user
                     if (res.user.userType.equals("CRAFTSMAN", ignoreCase = true)) {
                         syncOwnedCraftsmanAfterLogin(res.user.id)
