@@ -16,7 +16,7 @@ class ExampleRobolectricTest {
   fun `app name is Herafi DZ`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val appName = context.getString(R.string.app_name)
-    val expected = if (BuildConfig.IS_ADMIN) "حرفي DZ أدمن" else "Herafi DZ"
+    val expected = if (BuildConfig.IS_ADMIN) "Herafi DZ Admin" else "Herafi DZ"
     assertEquals(expected, appName)
   }
 }

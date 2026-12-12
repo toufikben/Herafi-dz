@@ -91,7 +91,7 @@ class EmailLoginPathTest {
         )
         assertTrue(
             "the screen must call the ViewModel entry point",
-            home.contains("viewModel.loginUser(email, password, onResult)")
+            home.contains("viewModel.loginUser(email, password, onResult = onResult)")
         )
     }
 
